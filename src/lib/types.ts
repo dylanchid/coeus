@@ -115,6 +115,12 @@ export interface UserPrefs {
   sourceWeights: Record<string, number>;
   /** Private, browser-local 1–5 ratings used by Sources. */
   sourceRatings: Record<string, number>;
+  /** Hide stories already marked as read in the Reader. */
+  hideSeen: boolean;
+  /** Source IDs collapsed in Grid view. */
+  collapsedSources: string[];
+  /** Saved keyword watches shown as a quiet strip in the Reader. */
+  keywordWatches: string[];
 }
 
 export interface PrefsStore {

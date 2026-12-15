@@ -26,6 +26,9 @@ function firstVisitPrefs(): UserPrefs {
     keywordRules: [],
     sourceWeights: {},
     sourceRatings: {},
+    hideSeen: false,
+    collapsedSources: [],
+    keywordWatches: [],
   };
 }
 

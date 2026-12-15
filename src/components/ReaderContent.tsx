@@ -7,7 +7,8 @@ import { UiButton } from "./ui/Button";
 export function ReaderContent({
   prefs, topic, loading, sources, visible, search, matchCount, emptyMessage,
   configuredSourceCount, clearSearch, openSources, refresh, onReorder,
-  onRetry, savedArticleIds, onSave, onShare, onOpen,
+  onRetry, collapsedSources, onToggleCollapse, savedArticleIds,
+  seenArticleIds, onToggleSeen, onSave, onShare, onOpen,
 }: {
   prefs: UserPrefs;
   topic: Topic;
@@ -23,7 +24,11 @@ export function ReaderContent({
   refresh: () => void;
   onReorder: (ids: string[]) => void;
   onRetry: (id: string) => Promise<void> | void;
+  collapsedSources?: Set<string>;
+  onToggleCollapse?: (id: string) => void;
   savedArticleIds: Set<string>;
+  seenArticleIds?: Set<string>;
+  onToggleSeen?: (id: string) => void;
   onSave: (article: Article, sourceName: string, topic: string) => void;
   onShare: (article: Article, sourceName: string, topic: string) => void;
   onOpen: (article: Article, sourceName: string, homeUrl: string | undefined, topic: string) => void;
@@ -61,7 +66,11 @@ export function ReaderContent({
       showEngagement={prefs.showEngagement}
       onReorder={onReorder}
       onRetry={onRetry}
+      collapsedSources={collapsedSources}
+      onToggleCollapse={onToggleCollapse}
       savedArticleIds={savedArticleIds}
+      seenArticleIds={seenArticleIds}
+      onToggleSeen={onToggleSeen}
       onSave={onSave}
       onShare={onShare}
       onOpen={onOpen}
@@ -76,6 +85,8 @@ export function ReaderContent({
     sourceWeights={prefs.sourceWeights}
     emptyMessage={emptyMessage}
     savedArticleIds={savedArticleIds}
+    seenArticleIds={seenArticleIds}
+    onToggleSeen={onToggleSeen}
     onSave={onSave}
     onShare={onShare}
     onOpen={onOpen}

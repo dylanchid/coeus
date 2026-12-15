@@ -85,6 +85,9 @@ function makePrefs() {
     keywordRules: [],
     sourceWeights: {},
     sourceRatings: {},
+    hideSeen: false,
+    collapsedSources: [],
+    keywordWatches: [],
   };
 }
 

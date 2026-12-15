@@ -17,7 +17,11 @@ type Props = {
   showAges: boolean;
   showEngagement: boolean;
   onRetry?: (sourceId: string) => Promise<void> | void;
+  collapsed?: boolean;
+  onToggleCollapse?: (sourceId: string) => void;
   savedArticleIds: Set<string>;
+  seenArticleIds?: Set<string>;
+  onToggleSeen?: (articleId: string) => void;
   onSave: (article: Article, sourceName: string, topic: string) => void;
   onShare: (article: Article, sourceName: string, topic: string) => void;
   onOpen: (article: Article, sourceName: string, sourceHomeUrl: string | undefined, sourceTopic: string) => void;
@@ -76,7 +80,11 @@ function SourceColumnInner({
   showAges,
   showEngagement,
   onRetry,
+  collapsed = false,
+  onToggleCollapse,
   savedArticleIds,
+  seenArticleIds,
+  onToggleSeen,
   onSave,
   onShare,
   onOpen,
@@ -121,7 +129,7 @@ function SourceColumnInner({
     <section
       ref={setNodeRef}
       style={style}
-      className={`source-col${isDragging ? " dragging" : ""}`}
+      className={`source-col${isDragging ? " dragging" : ""}${collapsed ? " is-collapsed" : ""}`}
       data-source={source.id}
     >
       <header className="source-head">
@@ -149,8 +157,24 @@ function SourceColumnInner({
             source.name
           )}
         </h3>
+        {collapsed ? (
+          <span className="source-collapsed-count">{source.articles.length}</span>
+        ) : null}
+        {onToggleCollapse ? (
+          <button
+            type="button"
+            className="source-collapse"
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? `Expand ${source.name}` : `Collapse ${source.name}`}
+            title={collapsed ? "Expand column" : "Collapse column"}
+            onClick={() => onToggleCollapse(source.id)}
+          >
+            {collapsed ? "+" : "−"}
+          </button>
+        ) : null}
       </header>
 
+      {collapsed ? null : <>
       {source.error ? (
         <p className="source-error">
           Couldn’t load feed: {source.error}
@@ -181,8 +205,10 @@ function SourceColumnInner({
       ) : null}
 
       <ul>
-        {source.articles.map((a) => (
-          <li key={a.id}>
+        {source.articles.map((a) => {
+          const isSeen = seenArticleIds?.has(a.id) ?? false;
+          return (
+          <li key={a.id} className={isSeen ? "is-seen" : undefined}>
             <a className="story-link" href={a.url} target="_blank" rel="noreferrer" onClick={(event) => {
               if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
               event.preventDefault();
@@ -201,6 +227,16 @@ function SourceColumnInner({
                 <EngagementChip engagement={a.engagement} />
               ) : null}
               <span className="story-actions">
+                {onToggleSeen ? (
+                  <button
+                    type="button"
+                    className="story-save story-seen-btn"
+                    aria-pressed={isSeen}
+                    onClick={() => onToggleSeen(a.id)}
+                  >
+                    {isSeen ? "unread" : "read"}
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className="story-save"
@@ -219,8 +255,10 @@ function SourceColumnInner({
               </p>
             ) : null}
           </li>
-        ))}
+          );
+        })}
       </ul>
+      </>}
     </section>
   );
 }

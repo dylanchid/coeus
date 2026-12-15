@@ -35,6 +35,8 @@ type Props = {
   sourceWeights: Record<string, number>;
   emptyMessage?: string;
   savedArticleIds: Set<string>;
+  seenArticleIds?: Set<string>;
+  onToggleSeen?: (articleId: string) => void;
   onSave: (article: Article, sourceName: string, topic: string) => void;
   onShare: (article: Article, sourceName: string, topic: string) => void;
   onOpen: (article: Article, sourceName: string, sourceHomeUrl: string | undefined, sourceTopic: string) => void;
@@ -145,6 +147,8 @@ function StoryFeedInner({
   sourceWeights,
   emptyMessage,
   savedArticleIds,
+  seenArticleIds,
+  onToggleSeen,
   onSave,
   onShare,
   onOpen,
@@ -186,8 +190,9 @@ function StoryFeedInner({
             ...highlightQuery.trim().split(/\s+/).filter(Boolean),
             ...(story.matchedTerms ?? []),
           ];
+          const isSeen = seenArticleIds?.has(story.article.id) ?? false;
           return (
-            <li key={story.key} className="story-item">
+            <li key={story.key} className={`story-item${isSeen ? " is-seen" : ""}`}>
               <div className="story-meta">
                 {story.sourceHomeUrl ? (
                   <a href={story.sourceHomeUrl} target="_blank" rel="noreferrer">
@@ -238,6 +243,16 @@ function StoryFeedInner({
                 </p>
               ) : null}
               <span className="story-actions">
+                {onToggleSeen ? (
+                  <button
+                    type="button"
+                    className="story-save story-seen-btn"
+                    aria-pressed={isSeen}
+                    onClick={() => onToggleSeen(story.article.id)}
+                  >
+                    {isSeen ? "mark unread" : "mark read"}
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className="story-save"

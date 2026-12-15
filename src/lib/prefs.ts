@@ -59,6 +59,9 @@ export const DEFAULT_PREFS: UserPrefs = {
   keywordRules: [],
   sourceWeights: {},
   sourceRatings: {},
+  hideSeen: false,
+  collapsedSources: [],
+  keywordWatches: [],
 };
 
 export const HOME_VIEW_OPTIONS: { id: HomeViewId; label: string }[] = [
@@ -110,6 +113,23 @@ function sanitizeSourceRatings(value: unknown): Record<string, number> {
     }
   }
   return ratings;
+}
+
+function sanitizeKeywordWatches(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const watches: string[] = [];
+  for (const candidate of value) {
+    if (typeof candidate !== "string") continue;
+    const term = candidate.trim().slice(0, 80);
+    if (!term) continue;
+    const key = term.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    watches.push(term);
+    if (watches.length >= 20) break;
+  }
+  return watches;
 }
 
 export const STORY_REPRESENTATION_OPTIONS: {
@@ -228,6 +248,11 @@ export function mergeWithDefaults(raw: Partial<UserPrefs> | null): UserPrefs {
     keywordRules: sanitizeKeywordRules(raw.keywordRules),
     sourceWeights: sanitizeSourceWeights(raw.sourceWeights),
     sourceRatings: sanitizeSourceRatings(raw.sourceRatings),
+    hideSeen: typeof raw.hideSeen === "boolean" ? raw.hideSeen : DEFAULT_PREFS.hideSeen,
+    collapsedSources: Array.isArray(raw.collapsedSources)
+      ? Array.from(new Set(raw.collapsedSources.filter((id): id is string => typeof id === "string" && known.has(id))))
+      : [],
+    keywordWatches: sanitizeKeywordWatches(raw.keywordWatches),
   };
 }
 

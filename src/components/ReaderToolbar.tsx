@@ -151,6 +151,15 @@ export function ReaderToolbar({
         {/* An action, not a filter: it sits apart from the view and topic choices. */}
         <button
           type="button"
+          className="toolbar-hide-seen"
+          aria-pressed={prefs.hideSeen}
+          title={prefs.hideSeen ? "Show stories marked read" : "Hide stories marked read"}
+          onClick={() => persist({ hideSeen: !prefs.hideSeen })}
+        >
+          {prefs.hideSeen ? "Hiding read" : "Hide read"}
+        </button>
+        <button
+          type="button"
           className="toolbar-refresh"
           onClick={() => void refresh()}
           disabled={loading || refreshing}

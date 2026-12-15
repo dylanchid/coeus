@@ -39,6 +39,7 @@ const SCALAR_KEYS = [
   "font",
   "palette",
   "density",
+  "hideSeen",
 ] as const;
 
 export function toSyncedPrefs(prefs: UserPrefs): SyncedPrefsPayload {
@@ -125,6 +126,19 @@ function unionKeywordRules(remote: KeywordRule[], local: KeywordRule[]): Keyword
   return merged.slice(0, 100);
 }
 
+function unionStringsCaseInsensitive(remote: string[], local: string[], max = 20): string[] {
+  const merged = [...remote];
+  const seen = new Set(remote.map((s) => s.toLowerCase()));
+  for (const item of local) {
+    const key = item.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(item);
+    if (merged.length >= max) break;
+  }
+  return merged;
+}
+
 /**
  * First-sign-in merge when both local and cloud preferences exist:
  * cloud scalars win, while additive lists/maps are unioned non-destructively.
@@ -143,6 +157,8 @@ export function mergeFirstSignInPrefs(
     }
   }
   const hiddenSources = Array.from(new Set([...remote.hiddenSources, ...local.hiddenSources]));
+  const collapsedSources = Array.from(new Set([...remote.collapsedSources, ...local.collapsedSources]));
+  const keywordWatches = unionStringsCaseInsensitive(remote.keywordWatches, local.keywordWatches);
   const keywordRules = unionKeywordRules(remote.keywordRules, local.keywordRules);
   const sourceWeights = { ...local.sourceWeights, ...remote.sourceWeights };
   const sourceRatings = { ...local.sourceRatings, ...remote.sourceRatings };
@@ -153,6 +169,8 @@ export function mergeFirstSignInPrefs(
       customSources,
       sourceOrder,
       hiddenSources,
+      collapsedSources,
+      keywordWatches,
       keywordRules,
       sourceWeights,
       sourceRatings,
@@ -188,6 +206,8 @@ export function rebasePrefsDelta(
     customSources: [...remote.customSources],
     sourceOrder: [...remote.sourceOrder],
     hiddenSources: [...remote.hiddenSources],
+    collapsedSources: [...remote.collapsedSources],
+    keywordWatches: [...remote.keywordWatches],
     keywordRules: [...remote.keywordRules],
     sourceWeights: { ...remote.sourceWeights },
     sourceRatings: { ...remote.sourceRatings },
@@ -223,6 +243,22 @@ export function rebasePrefsDelta(
   for (const id of localHidden) if (!baseHidden.has(id)) remoteHidden.add(id);
   for (const id of baseHidden) if (!localHidden.has(id)) remoteHidden.delete(id);
   next.hiddenSources = Array.from(remoteHidden);
+
+  // Collapsed sources: apply additions & removals
+  const baseCollapsed = new Set(base.collapsedSources);
+  const localCollapsed = new Set(local.collapsedSources);
+  const remoteCollapsed = new Set(remote.collapsedSources);
+  for (const id of localCollapsed) if (!baseCollapsed.has(id)) remoteCollapsed.add(id);
+  for (const id of baseCollapsed) if (!localCollapsed.has(id)) remoteCollapsed.delete(id);
+  next.collapsedSources = Array.from(remoteCollapsed);
+
+  // Keyword watches: apply additions & removals (case-insensitive)
+  const baseWatches = new Set(base.keywordWatches.map((w) => w.toLowerCase()));
+  const localWatches = new Map(local.keywordWatches.map((w) => [w.toLowerCase(), w]));
+  const remoteWatches = new Map(remote.keywordWatches.map((w) => [w.toLowerCase(), w]));
+  for (const [key, term] of localWatches) if (!baseWatches.has(key)) remoteWatches.set(key, term);
+  for (const key of baseWatches) if (!localWatches.has(key)) remoteWatches.delete(key);
+  next.keywordWatches = Array.from(remoteWatches.values());
 
   // Source order: if user reordered locally, keep local order + any newly added remote sources
   if (JSON.stringify(local.sourceOrder) !== JSON.stringify(base.sourceOrder)) {
