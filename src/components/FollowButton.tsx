@@ -30,6 +30,7 @@ export function FollowButton({
 }) {
   const { status } = useAuth();
   const { prefs, updatePrefs } = usePreferences();
+  const authLoading = status === "loading";
   const signedIn = status === "ready" || status === "needs-profile";
   const [following, setFollowing] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
@@ -62,6 +63,7 @@ export function FollowButton({
   };
 
   useEffect(() => {
+    if (authLoading) return;
     let cancelled = false;
     const fromPrefs = prefs ? hasCollectionSourceInPrefs(prefs, slug) : false;
 
@@ -96,7 +98,7 @@ export function FollowButton({
         undoTimer.current = null;
       }
     };
-  }, [publicationId, slug, signedIn, prefs]);
+  }, [publicationId, slug, signedIn, authLoading, prefs]);
 
   const post = (path: "/api/collections/follow" | "/api/collections/unfollow") => fetch(path, {
     method: "POST",
@@ -129,7 +131,7 @@ export function FollowButton({
   );
 
   const toggle = async () => {
-    if (following === null || busy || !prefs) return;
+    if (authLoading || following === null || busy || !prefs) return;
     const wasFollowing = following;
     setBusy(true);
     setMessage(null);
@@ -197,7 +199,7 @@ export function FollowButton({
         type="button"
         className="follow-control follow-control--primary"
         aria-pressed={following === true}
-        disabled={busy || following === null || !prefs}
+        disabled={authLoading || busy || following === null || !prefs}
         onClick={() => void toggle()}
       >
         {label}
