@@ -4,6 +4,9 @@ import { securityHeaders } from "./src/lib/securityHeaders";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: {
+    agentUpgrade: "security",
+  },
   // Isolate from parent lockfiles in the home directory
   turbopack: {
     root: path.join(__dirname),
