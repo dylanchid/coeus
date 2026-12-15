@@ -1030,10 +1030,12 @@ test("FollowButton follow shows Undo, and Undo calls unfollow", async () => {
 
 test("FollowButton unfollow from the done state is one click and shows no Undo", async () => {
   const calls: string[] = [];
+  let following = true;
   stubCollectionsFetch((url, method) => {
     calls.push(`${method} ${url}`);
+    if (method === "POST" && url.endsWith("/api/collections/unfollow")) following = false;
     if (url.endsWith("/api/collections/followed")) {
-      return new Response(JSON.stringify({ publications: [{ id: "pub-1" }] }), {
+      return new Response(JSON.stringify({ publications: following ? [{ id: "pub-1" }] : [] }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
