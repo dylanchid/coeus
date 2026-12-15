@@ -36,6 +36,16 @@ test("resolves a direct feed URL without trying other tiers", async () => {
   assert.deepEqual(calls, ["https://example.substack.com/feed"]);
 });
 
+test("accepts a valid empty collection feed", async () => {
+  const result = await resolveFeedUrl(
+    "https://coeus.example/c/new-shelf/rss.xml",
+    fetcherFromMap({ "https://coeus.example/c/new-shelf/rss.xml": rss(0) }),
+    PUBLIC_RESOLVE,
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.feed.items.length, 0);
+});
+
 test("falls back to the Substack /feed convention when the pasted URL is a homepage", async () => {
   const calls = [];
   const mappedFetcher = fetcherFromMap({

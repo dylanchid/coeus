@@ -1,55 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, seedFirstRunSkipped, signIn, signOut, test } from "./support/fixtures";
+import { seedCollection } from "./support/collections";
 import { newEstablishedUser } from "./support/testUsers";
-
-type RemoteArchive = { archiveId: string; snapshot: { revision: number } };
-
-async function seedCollection(page: Page, suffix: string) {
-  const collectionId = `e2e-reader-collection-${suffix}`;
-  const itemId = `e2e-reader-item-${suffix}`;
-  const name = `Reader picks ${suffix}`;
-  const initial = await page.request.get("/api/archive");
-  expect(initial.ok(), await initial.text()).toBeTruthy();
-  const remote = await initial.json() as RemoteArchive;
-  const now = new Date().toISOString();
-  const synced = await page.request.post("/api/archive/sync", {
-    data: {
-      syncVersion: 1,
-      archiveId: remote.archiveId,
-      clientId: `playwright-reader-${suffix}`,
-      baseRevision: remote.snapshot.revision,
-      operations: [
-        {
-          operationId: `collection-${suffix}`,
-          action: "upsert",
-          entityKind: "collection",
-          entityId: collectionId,
-          changedFields: ["id", "name", "description", "visibility", "kind", "createdAt"],
-          value: { id: collectionId, name, description: "Reader follow fixture.", visibility: "public", kind: "personal", createdAt: now },
-        },
-        {
-          operationId: `item-${suffix}`,
-          action: "upsert",
-          entityKind: "item",
-          entityId: itemId,
-          changedFields: ["id", "articleId", "title", "url", "sourceName", "topic", "summary", "author", "publishedAt", "savedAt", "state", "starred", "collectionIds", "tags", "note"],
-          value: {
-            id: itemId, articleId: `article-${suffix}`, title: `Reader entry ${suffix}`, url: `https://example.com/reader-${suffix}`,
-            sourceName: "Example", topic: "Testing", summary: "Fixture summary.", author: "E2E",
-            publishedAt: now, savedAt: now, state: "kept", starred: false, collectionIds: [collectionId], tags: [], note: "",
-          },
-        },
-      ],
-    },
-  });
-  expect(synced.ok(), await synced.text()).toBeTruthy();
-
-  const published = await page.request.post("/api/collections/publish", {
-    data: { collectionLocalId: collectionId, visibility: "public", curatorNote: "Fixture lede", attribution: "" },
-  });
-  expect(published.status(), await published.text()).toBe(201);
-  return await published.json() as { id: string; slug: string; name: string };
-}
 
 function collectionSourceId(slug: string): string {
   return `c:${slug}`;
@@ -68,7 +20,8 @@ test("follow collection wires a Reader column without disturbing profile follows
   test.setTimeout(120_000);
   const { page: ownerPage, handle } = establishedUser;
   const suffix = Math.random().toString(36).slice(2, 8);
-  const publication = await seedCollection(ownerPage, suffix);
+  const collection = await seedCollection(ownerPage, suffix);
+  const publication = await collection.publish("public");
   const sourceId = collectionSourceId(publication.slug);
 
   const guestContext = await browser.newContext();
@@ -83,6 +36,9 @@ test("follow collection wires a Reader column without disturbing profile follows
   try {
     await guestPage.goto(`/c/${publication.slug}`);
     await expect(guestPage.getByRole("heading", { name: publication.name })).toBeVisible();
+    await guestPage.getByRole("link", { name: "Add RSS to your Reader" }).click();
+    await expect(guestPage.getByPlaceholder("https://example.substack.com")).toHaveValue(`/c/${publication.slug}/rss.xml`);
+    await guestPage.goBack();
     const follow = guestPage.locator(".public-collection-hero").getByRole("button", { name: "Follow collection" });
     await expect(follow).toBeEnabled();
     await follow.click();

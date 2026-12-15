@@ -8,6 +8,7 @@ import { allSources, orderByIds } from "@/lib/feeds/sources";
 import type { SourceDef, UserPrefs } from "@/lib/types";
 import { useAuth } from "../AuthProvider";
 import { AddSourceForm } from "../AddSourceForm";
+import { OpmlControls } from "../OpmlControls";
 import type { SettingsChange } from "./SettingsControls";
 
 async function unfollowPublication(publicationId: string): Promise<void> {
@@ -85,6 +86,7 @@ export function SourcesPanel({ prefs, onChange }: { prefs: UserPrefs; onChange: 
     <section className="settings-section">
       <h3>Your feeds</h3>
       <AddSourceForm prefs={prefs} onChange={onChange} />
+      <OpmlControls prefs={prefs} onChange={onChange} />
     </section>
     {collectionSources.length ? (
       <section className="settings-section">

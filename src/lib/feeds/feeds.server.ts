@@ -246,11 +246,6 @@ async function networkFetch(sourceId: string, sourceById: Map<string, SourceDef>
     };
   }
 
-  const collectionSlug = parseCollectionSourceId(sourceId);
-  if (collectionSlug) {
-    return networkFetchCollection(collectionSlug, sourceId);
-  }
-
   try {
     const feed = await parser.parseString(await fetchFeedText(def.feedUrl));
     const articles: CachedArticle[] = [];
@@ -319,6 +314,17 @@ function getOrFetchEntry(sourceId: string, forceRefresh: boolean, sourceById: Ma
       revalidating: false,
     };
   }
+  // Read current publication visibility before returning any collection entries.
+  const collectionSlug = parseCollectionSourceId(sourceId);
+  if (collectionSlug) {
+    return {
+      entry: null,
+      promise: networkFetchCollection(collectionSlug, sourceId),
+      fromCache: false,
+      revalidating: false,
+    };
+  }
+
   const cacheKey = feedCacheKey(def);
   const cached = feedCache.get(cacheKey);
   // Invalidate entries built before current summary quality rules

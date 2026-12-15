@@ -1,10 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { SOURCE_CATALOG } from "@/lib/feeds/sources";
 import { DEFAULT_PREFS } from "@/lib/prefs";
 import type { SourceDef, UserPrefs } from "@/lib/types";
 import { AddSourceForm } from "./AddSourceForm";
+import { OpmlControls } from "./OpmlControls";
+import { isValidSlug } from "@/lib/publications/collectionPublication";
 import { usePreferences } from "./AppProviders";
 import { AppShell } from "./AppShell";
 import { ExternalLinkHint } from "./ExternalLinkHint";
@@ -117,6 +120,14 @@ function compareSources(a: SourceDef, b: SourceDef, sort: SortMode, prefs: UserP
   return a.defaultRank - b.defaultRank;
 }
 
+function AddSourceFromSearch(props: React.ComponentProps<typeof AddSourceForm>) {
+  const feeds = useSearchParams().getAll("feed");
+  const path = feeds.length === 1 ? feeds[0] : "";
+  const slug = /^\/c\/([^/]+)\/rss\.xml$/.exec(path)?.[1];
+  const feed = slug && isValidSlug(slug) ? path : "";
+  return <AddSourceForm key={feed} {...props} initialFeed={feed} />;
+}
+
 export function SourcesApp() {
   const { prefs, updatePrefs: setSharedPrefs } = usePreferences();
   const view = prefs ?? DEFAULT_PREFS;
@@ -219,8 +230,11 @@ export function SourcesApp() {
             {SORT_OPTIONS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
           </select>
         </label>
-        <AddSourceForm prefs={view} onChange={setSharedPrefs} />
+        <Suspense fallback={<AddSourceForm prefs={view} onChange={setSharedPrefs} />}>
+          <AddSourceFromSearch prefs={view} onChange={setSharedPrefs} />
+        </Suspense>
       </section>
+      <OpmlControls prefs={view} onChange={setSharedPrefs} disabled={!ready} />
 
       <button
         type="button"

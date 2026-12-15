@@ -39,8 +39,11 @@ export function ReaderContent({
       <p>{emptyMessage ?? "No stories are available for this selection."}</p>
       {search.trim() ? (
         <UiButton onClick={clearSearch}>Clear search</UiButton>
-      ) : prefs.sourceOrder.every((id) => prefs.hiddenSources.includes(id)) ||
-          (topic !== "all" && configuredSourceCount === 0) ? (
+      ) : sources.length === 0 && (
+          prefs.sourceOrder.length === 0 ||
+          prefs.sourceOrder.every((id) => prefs.hiddenSources.includes(id)) ||
+          (topic !== "all" && configuredSourceCount === 0)
+        ) ? (
         <UiButton onClick={openSources}>Manage sources</UiButton>
       ) : (
         <UiButton onClick={refresh}>Refresh sources</UiButton>

@@ -63,7 +63,6 @@ export function useFeedQuery(options: UseFeedQueryOptions) {
   const idsKey = ids.join(",");
 
   const load = useCallback(async ({ force = false }: { force?: boolean } = {}) => {
-    if (!orderKey) return;
     const generation = ++generationRef.current;
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -175,7 +174,7 @@ export function useFeedQuery(options: UseFeedQueryOptions) {
     void load({ force: true });
   }, [load]);
 
-  const currentSources = state.topic === options.topic ? state.sources : EMPTY_SOURCES;
+  const currentSources = state.topic === options.topic && ids.length ? state.sources : EMPTY_SOURCES;
   return {
     sources: currentSources,
     updatedAt: state.updatedAt,
