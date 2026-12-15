@@ -87,11 +87,12 @@ bd prime                # Refresh Beads context
 **Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/SYNC_CONCEPTS.md for details and anti-patterns.
 <!-- END BEADS CODEX SETUP -->
 
-## Validation scope
+## Branching & validation scope
 
-- For a small edit, run the directly affected check and inspect the diff. Do not routinely run the full local suite, production build, database stack, and browser suite for every edit.
-- Run lint, typecheck, and unit/UI tests when the edited code can affect them. Run a production build for build or route changes; pgTAP for migrations or database policy changes; Playwright for user journeys or integration boundaries.
-- CI selects the relevant jobs by changed path. A skipped job is expected for an unrelated change. Run broader checks when a change crosses boundaries or a specific failure suggests it.
+- **Default branch target (`dev` first):** Day-to-day work lands directly on `dev` (which deploys the `dev` preview environment and runs a ~40s changed-only CI check). `main` is reserved for periodic batch release PRs (`dev` → `main`) that deploy Production (`coeuscoeus.com`). When authorized to push or ship ordinary changes, push directly to `dev` rather than opening per-change PRs to `main`, unless a production release is explicitly requested.
+- **Small & everyday edits:** Run `npm run check:changed` (runs `eslint` on touched JS/TS files, `tsc --noEmit` when TypeScript changed, and only co-located or directly importing unit/UI tests) and inspect the diff. For pure CSS or markdown/docs edits, inspect the diff without running test suites or `next build`. Do not routinely run the full `npm test` suite, `npm run build`, local Supabase stack, or Playwright suite on small changes.
+- **Boundary & release checks:** Run `npm run build` only for Next.js config, build, or route-structure changes; `npm run test:db` (`pgTAP`) for `supabase/` migrations or RLS policy changes; and `npm run test:e2e` for browser journeys or auth/integration boundaries (or before promoting `dev` → `main`).
+- CI selects jobs by branch and changed path (`fast` changed-only checks on `dev`; full path-classified suite on PRs to `main`). A skipped job is expected for an unrelated change.
 - The minimal Beads profile above controls session close: do not commit, push, or sync without explicit authority. Do not add another session protocol here.
 
 <!-- BEGIN:nextjs-agent-upgrade -->

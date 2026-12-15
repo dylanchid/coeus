@@ -13,7 +13,13 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). For a production check:
+Open [http://localhost:3000](http://localhost:3000). For fast everyday verification of modified files:
+
+```bash
+npm run check:changed
+```
+
+For a full pre-release check (`dev` → `main`):
 
 ```bash
 npm test
@@ -25,29 +31,19 @@ npm run audit:ci
 
 ## Continuous integration
 
-[`CI`](.github/workflows/ci.yml) classifies changed files on every pull request.
-It skips unrelated jobs while keeping their check names stable for branch
-protection. A push to `main` repeats the Node job as a backstop:
+[`CI`](.github/workflows/ci.yml) runs a two-tier pipeline matched to the `dev`-first branching workflow (Vercel handles preview and production builds; [`audit.yml`](.github/workflows/audit.yml) runs weekly):
 
-- **quality** — runs when app code, tests, dependencies, assets, or build config
-  change. It runs `npm ci`, `npm run lint`, `npx tsc --noEmit`, `npm test`
-  (unit + jsdom UI), `npm run build`, and `npm run audit:ci` (fails on `high`+
-  advisories, except dated dev-only exceptions in
-  [`scripts/audit-policy.mts`](scripts/audit-policy.mts)). The build receives only public, non-secret placeholder
-  `NEXT_PUBLIC_*` values; no production secret is present in CI.
-- **database** — runs when `supabase/` or CI config changes. It pins the Supabase CLI (`2.75.0`), runs `supabase start` (Docker
-  is preinstalled on GitHub-hosted `ubuntu-latest`; migrations apply on start),
-  then `supabase test db` for the pgTAP suite.
-- **e2e** — runs when app code, browser tests, migrations, dependencies, or
-  runtime config change. It installs Chromium, starts disposable Supabase, and
-  runs public and authenticated Playwright journeys. No production credentials
-  are used.
+1. **`dev` pushes (and PRs targeting `dev`) — fast ~40s gate:**
+   - Pure docs, markdown, and `.beads/` pushes skip CI completely.
+   - **quality (`fast` mode)** runs `npm run check:changed -- --base <before> --head <sha>` (ESLint on changed files only, `tsc --noEmit` when TypeScript changed, and affected co-located/importing unit & UI tests only).
+   - **database** runs `supabase start` + `supabase test db` (`pgTAP`) only when `supabase/` changes.
+   - **e2e** never runs on `dev`.
+2. **Release PRs targeting `main` (`dev` → `main`) — full path-classified gate:**
+   - **quality (`full` mode)** — runs when non-doc files change (`npm run lint`, `npx tsc --noEmit`, `npm run test:unit`, `npm run test:ui`).
+   - **database** — runs `pgTAP` when `supabase/` or `ci.yml` changes.
+   - **e2e** — runs when app routes/components, `*.server.ts` / `*Api.ts` modules, migrations, dependencies, or runtime config change (unit/UI test-only edits do not trigger it). Caches Playwright Chromium and runs public + authenticated journeys against a disposable local Supabase stack.
 
-Documentation and agent-instruction edits only run the change classifier. A
-server script edit runs the Node job without starting Docker or Chromium. The
-database and browser jobs run on relevant PRs, not again after merge. For local
-work, run the checks affected by the edit first; use the full suite when a
-change crosses boundaries or before a higher-risk release.
+Check names stay stable on `pull_request` for `main` branch protection, and merging to `main` does not redundantly re-run the PR suite. For local work, default to `npm run check:changed`; reserve full suites and `npm run build` for boundary changes or `dev` → `main` releases.
 
 Node is pinned via `.nvmrc` and consumed by `actions/setup-node`
 (`node-version-file`). To reproduce CI locally you need Docker Desktop running.
@@ -173,6 +169,8 @@ no identifiers or error messages. Verify a running server with
 `npm run smoke:health` (honors `SMOKE_BASE_URL`).
 
 ### Alerting
+
+> **Pre-launch note:** Scheduled cron triggers on `uptime.yml`, `log-alerts.yml`, and `storage-growth.yml` are paused while there are zero external users (each remains runnable anytime via `workflow_dispatch` or locally). Re-enable their `schedule:` blocks before onboarding external pilot users (`bareaga_web-5p8.2`).
 
 **Uptime — in place now.** [`.github/workflows/uptime.yml`](.github/workflows/uptime.yml)
 probes `https://coeuscoeus.com/api/health` (and `/`) every ~15 min; a failure
