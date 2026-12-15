@@ -93,3 +93,11 @@ bd prime                # Refresh Beads context
 - Run lint, typecheck, and unit/UI tests when the edited code can affect them. Run a production build for build or route changes; pgTAP for migrations or database policy changes; Playwright for user journeys or integration boundaries.
 - CI selects the relevant jobs by changed path. A skipped job is expected for an unrelated change. Run broader checks when a change crosses boundaries or a specific failure suggests it.
 - The minimal Beads profile above controls session close: do not commit, push, or sync without explicit authority. Do not add another session protocol here.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
