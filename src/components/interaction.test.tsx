@@ -52,6 +52,7 @@ const { ProfileGate } = await import("./ProfileGate");
 const { AccountMenu } = await import("./AccountMenu");
 const { ArchiveList } = await import("./ArchiveList");
 const { ProfileFollowButton } = await import("./ProfileFollowButton");
+const { FollowButton } = await import("./FollowButton");
 const { SectionSwitches } = await import("./SectionSwitches");
 const { ChromeProvider, useChrome } = await import("./ChromeProvider");
 const { AppRouterContext } = await import(
@@ -172,7 +173,11 @@ test("mobile Settings behaves as a modal sheet", async () => {
     </div>;
   }
 
-  render(<Harness />);
+  render(
+    <AuthProvider client={fakeAuthClient(null) as never}>
+      <Harness />
+    </AuthProvider>,
+  );
   const opener = screen.getByRole("button", { name: "Open settings" });
   opener.focus();
   fireEvent.click(opener);
@@ -199,7 +204,11 @@ test("Settings keeps tab content and import feedback when switching sections", a
     dispatchEvent: () => true,
   });
 
-  render(<SettingsPanel open prefs={DEFAULT_PREFS} onClose={() => undefined} onChange={() => undefined} />);
+  render(
+    <AuthProvider client={fakeAuthClient(null) as never}>
+      <SettingsPanel open prefs={DEFAULT_PREFS} onClose={() => undefined} onChange={() => undefined} />
+    </AuthProvider>,
+  );
   const dialog = await screen.findByRole("dialog", { name: "Settings" });
   fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
   assert.ok(screen.getByRole("heading", { name: "Feed window" }));
@@ -232,7 +241,11 @@ test("mobile Settings traps reverse Tab within the dialog", async () => {
     dispatchEvent: () => true,
   });
 
-  render(<SettingsPanel open prefs={DEFAULT_PREFS} onClose={() => undefined} onChange={() => undefined} />);
+  render(
+    <AuthProvider client={fakeAuthClient(null) as never}>
+      <SettingsPanel open prefs={DEFAULT_PREFS} onClose={() => undefined} onChange={() => undefined} />
+    </AuthProvider>,
+  );
   const dialog = await screen.findByRole("dialog", { name: "Settings" });
   const done = screen.getByRole("button", { name: "Done" });
   done.focus();
@@ -263,7 +276,11 @@ test("desktop Settings stays a popover and returns focus after Escape", async ()
     </div>;
   }
 
-  render(<Harness />);
+  render(
+    <AuthProvider client={fakeAuthClient(null) as never}>
+      <Harness />
+    </AuthProvider>,
+  );
   const opener = screen.getByRole("button", { name: "Open settings" });
   opener.focus();
   fireEvent.click(opener);
@@ -703,7 +720,7 @@ function renderAccountMenu(session: FakeSession, profile: unknown, signOutCalls:
 
 test("Account menu opens sign-in as a modal over the current page", async () => {
   renderAccountMenu(null, null);
-  const trigger = await screen.findByRole("button", { name: "Sign up / Log in" });
+  const trigger = await screen.findByRole("button", { name: "Sign in" });
   fireEvent.click(trigger);
   const dialog = await screen.findByRole("dialog", { name: "Sign in to Coeus" });
   assert.equal(dialog.getAttribute("aria-modal"), "true");
@@ -832,24 +849,305 @@ test("Profile follow button paints its initial state from props with no fetch on
   globalThis.fetch = (async () => { fetchCalls += 1; return new Response(null, { status: 204 }); }) as typeof fetch;
 
   render(<ProfileFollowButton profileId="p1" handle="ada" initialFollowing />);
-  const button = screen.getByRole("button", { name: "Following ✓" });
+  const button = screen.getByRole("button", { name: "Following @ada ✓" });
   assert.equal(button.getAttribute("aria-pressed"), "true");
+  assert.ok(button.classList.contains("follow-control--secondary"));
   assert.equal(fetchCalls, 0);
 
   fireEvent.click(button);
-  await waitFor(() => assert.equal(screen.getByRole("button").getAttribute("aria-pressed"), "false"));
+  await waitFor(() => assert.equal(screen.getByRole("button", { name: "Follow @ada" }).getAttribute("aria-pressed"), "false"));
   assert.equal(fetchCalls, 1);
+  assert.equal(screen.queryByRole("button", { name: "Undo" }), null);
 });
 
-test("Profile follow button shows a sign-in prompt on a 401, linking back to the profile", async () => {
-  stubFetch(() => new Response(JSON.stringify({ error: "Authentication required" }), { status: 401 }));
-  render(<ProfileFollowButton profileId="p1" handle="ada" initialFollowing={false} />);
+test("Profile follow button confirms a new follow and Undo calls unfollow", async () => {
+  const calls: { url: string; method: string }[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({ url: String(input), method: (init?.method ?? "GET").toUpperCase() });
+    return new Response(null, { status: 204 });
+  }) as typeof fetch;
 
-  fireEvent.click(screen.getByRole("button", { name: "Follow" }));
-  const link = await screen.findByRole("link", { name: "Sign in" });
-  assert.equal(link.getAttribute("href"), "/signin?next=%2F%40ada");
-  // The follow state did not flip.
-  assert.equal(screen.getByRole("button").getAttribute("aria-pressed"), "false");
+  render(<ProfileFollowButton profileId="p1" handle="ada" initialFollowing={false} />);
+  fireEvent.click(screen.getByRole("button", { name: "Follow @ada" }));
+
+  const undo = await screen.findByRole("button", { name: "Undo" });
+  assert.equal(screen.getByRole("button", { name: "Following @ada ✓" }).getAttribute("aria-pressed"), "true");
+  assert.match(screen.getByRole("status").textContent ?? "", /You’ll hear about @ada’s new collections in Discover\./);
+  fireEvent.click(undo);
+  await waitFor(() => assert.ok(screen.getByRole("button", { name: "Follow @ada" })));
+  assert.equal(screen.queryByRole("button", { name: "Undo" }), null);
+  assert.deepEqual(calls.map((call) => `${call.method} ${call.url}`), [
+    "POST /api/profiles/follow",
+    "POST /api/profiles/unfollow",
+  ]);
+});
+
+test("Profile follow button hides Undo after 8 seconds and clears that timer on unmount", async () => {
+  const originalSetTimeout = globalThis.setTimeout;
+  const originalClearTimeout = globalThis.clearTimeout;
+  const cleared: unknown[] = [];
+  let undoCallback: (() => void) | null = null;
+  globalThis.setTimeout = ((fn: TimerHandler, ms?: number, ...args: unknown[]) => {
+    if (ms === 8_000 && typeof fn === "function") {
+      undoCallback = () => fn(...(args as []));
+      return 82 as unknown as ReturnType<typeof setTimeout>;
+    }
+    return originalSetTimeout(fn, ms, ...args);
+  }) as typeof setTimeout;
+  globalThis.clearTimeout = ((id?: unknown) => {
+    cleared.push(id);
+    return originalClearTimeout(id as never);
+  }) as typeof clearTimeout;
+
+  try {
+    globalThis.fetch = (async () => new Response(null, { status: 204 })) as typeof fetch;
+    const { unmount } = render(<ProfileFollowButton profileId="p1" handle="ada" initialFollowing={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "Follow @ada" }));
+    await screen.findByRole("button", { name: "Undo" });
+    assert.equal(typeof undoCallback, "function");
+    await act(async () => { undoCallback!(); });
+    assert.equal(screen.queryByRole("button", { name: "Undo" }), null);
+    assert.match(screen.getByRole("status").textContent ?? "", /You’ll hear about @ada’s new collections in Discover\./);
+
+    fireEvent.click(screen.getByRole("button", { name: "Following @ada ✓" }));
+    await screen.findByRole("button", { name: "Follow @ada" });
+    fireEvent.click(screen.getByRole("button", { name: "Follow @ada" }));
+    await screen.findByRole("button", { name: "Undo" });
+    unmount();
+    assert.ok(cleared.includes(82));
+  } finally {
+    globalThis.setTimeout = originalSetTimeout;
+    globalThis.clearTimeout = originalClearTimeout;
+  }
+});
+
+test("Profile follow button shows a sign-in prompt on a 401, linking back to the current path", async () => {
+  window.history.pushState({}, "", "/@ada");
+  try {
+    stubFetch(() => new Response(JSON.stringify({ error: "Authentication required" }), { status: 401 }));
+    render(<ProfileFollowButton profileId="p1" handle="ada" initialFollowing={false} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Follow @ada" }));
+    const link = await screen.findByRole("link", { name: "Sign in" });
+    assert.equal(link.getAttribute("href"), "/signin?next=%2F%40ada");
+    assert.match(screen.getByRole("status").textContent ?? "", /Sign in to follow @ada\./);
+    assert.equal(screen.getByRole("button", { name: "Follow @ada" }).getAttribute("aria-pressed"), "false");
+  } finally {
+    window.history.pushState({}, "", "/");
+  }
+});
+
+// ── FollowButton ───────────────────────────────────────────────────────────
+
+const FOLLOW_BUTTON_PROPS = {
+  publicationId: "pub-1",
+  slug: "field-notes",
+  name: "Field Notes",
+  curatorHandle: "ada",
+};
+
+function renderFollowButton(props: Partial<typeof FOLLOW_BUTTON_PROPS> = {}, session: FakeSession = null) {
+  return render(
+    <AppProviders authClient={session ? fakeAuthClient(session) as never : undefined}>
+      <FollowButton {...FOLLOW_BUTTON_PROPS} {...props} />
+    </AppProviders>,
+  );
+}
+
+function stubCollectionsFetch(
+  handler: (url: string, method: string, body: unknown) => Response | Promise<Response>,
+) {
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input.toString();
+    const method = (init?.method ?? "GET").toUpperCase();
+    const body = init?.body ? JSON.parse(String(init.body)) : null;
+    if (url.endsWith("/api/account/profile")) {
+      return new Response(JSON.stringify({ profile: { handle: "ada", displayName: "Ada", bio: "" } }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return handler(url, method, body);
+  }) as typeof fetch;
+}
+
+test("FollowButton takes its label from the followed list", async () => {
+  stubCollectionsFetch(() => new Response(JSON.stringify({ publications: [{ id: "pub-1" }] }), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  }));
+
+  renderFollowButton({}, { user: { id: "u1", email: "ada@example.com" } });
+  const button = await screen.findByRole("button", { name: "Following collection ✓" });
+  assert.equal(button.getAttribute("aria-pressed"), "true");
+  assert.ok(button.classList.contains("follow-control--primary"));
+  assert.equal(button.hasAttribute("disabled"), false);
+});
+
+test("FollowButton stays disabled until preferences resolve", async () => {
+  renderFollowButton();
+  const button = screen.getByRole("button", { name: "Follow collection" });
+  assert.equal(button.hasAttribute("disabled"), true);
+  await waitFor(() => assert.equal(button.hasAttribute("disabled"), false));
+  assert.equal(button.getAttribute("aria-pressed"), "false");
+});
+
+test("FollowButton follow shows Undo, and Undo calls unfollow", async () => {
+  const calls: { url: string; method: string; body: unknown }[] = [];
+  stubCollectionsFetch((url, method, body) => {
+    calls.push({ url, method, body });
+    if (url.endsWith("/api/collections/followed")) {
+      return new Response(JSON.stringify({ publications: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return new Response(null, { status: 204 });
+  });
+
+  renderFollowButton({}, { user: { id: "u1", email: "ada@example.com" } });
+  const follow = await screen.findByRole("button", { name: "Follow collection" });
+  await waitFor(() => assert.equal(follow.hasAttribute("disabled"), false));
+  fireEvent.click(follow);
+
+  const undo = await screen.findByRole("button", { name: "Undo" });
+  const followed = screen.getByRole("button", { name: "Following collection ✓" });
+  assert.equal(followed.getAttribute("aria-pressed"), "true");
+  assert.match(screen.getByRole("status").textContent ?? "", /New entries will appear in your Reader\./);
+  fireEvent.click(undo);
+
+  await waitFor(() => assert.ok(screen.getByRole("button", { name: "Follow collection" })));
+  assert.equal(screen.queryByRole("button", { name: "Undo" }), null);
+  assert.equal(screen.getByRole("button", { name: "Follow collection" }).getAttribute("aria-pressed"), "false");
+  assert.deepEqual(
+    calls.filter((call) => call.method === "POST").map((call) => ({ url: call.url, body: call.body })),
+    [
+      { url: "/api/collections/follow", body: { publicationId: "pub-1" } },
+      { url: "/api/collections/unfollow", body: { publicationId: "pub-1" } },
+    ],
+  );
+});
+
+test("FollowButton unfollow from the done state is one click and shows no Undo", async () => {
+  const calls: string[] = [];
+  stubCollectionsFetch((url, method) => {
+    calls.push(`${method} ${url}`);
+    if (url.endsWith("/api/collections/followed")) {
+      return new Response(JSON.stringify({ publications: [{ id: "pub-1" }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return new Response(null, { status: 204 });
+  });
+
+  renderFollowButton({}, { user: { id: "u1", email: "ada@example.com" } });
+  const followed = await screen.findByRole("button", { name: "Following collection ✓" });
+  fireEvent.click(followed);
+  await waitFor(() => assert.ok(screen.getByRole("button", { name: "Follow collection" })));
+  assert.equal(screen.queryByRole("button", { name: "Undo" }), null);
+  assert.equal(screen.queryByRole("dialog"), null);
+  assert.ok(calls.includes("POST /api/collections/unfollow"));
+});
+
+test("FollowButton hides Undo when the 8 second timer fires and keeps the confirmation", async () => {
+  const originalSetTimeout = globalThis.setTimeout;
+  let undoCallback: (() => void) | null = null;
+  globalThis.setTimeout = ((fn: TimerHandler, ms?: number, ...args: unknown[]) => {
+    if (ms === 8_000 && typeof fn === "function") {
+      undoCallback = () => fn(...(args as []));
+      return 1 as unknown as ReturnType<typeof setTimeout>;
+    }
+    return originalSetTimeout(fn, ms, ...args);
+  }) as typeof setTimeout;
+
+  try {
+    stubCollectionsFetch((url) => {
+      if (url.endsWith("/api/collections/followed")) {
+        return new Response(JSON.stringify({ publications: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(null, { status: 204 });
+    });
+
+    renderFollowButton({}, { user: { id: "u1", email: "ada@example.com" } });
+    const follow = await screen.findByRole("button", { name: "Follow collection" });
+    await waitFor(() => assert.equal(follow.hasAttribute("disabled"), false));
+    fireEvent.click(follow);
+    await screen.findByRole("button", { name: "Undo" });
+    assert.equal(typeof undoCallback, "function");
+
+    await act(async () => { undoCallback!(); });
+    assert.equal(screen.queryByRole("button", { name: "Undo" }), null);
+    assert.match(screen.getByRole("status").textContent ?? "", /New entries will appear in your Reader\./);
+    assert.equal(screen.getByRole("button", { name: "Following collection ✓" }).getAttribute("aria-pressed"), "true");
+  } finally {
+    globalThis.setTimeout = originalSetTimeout;
+  }
+});
+
+test("FollowButton clears the undo timer on unmount", async () => {
+  const originalSetTimeout = globalThis.setTimeout;
+  const originalClearTimeout = globalThis.clearTimeout;
+  const cleared: unknown[] = [];
+  globalThis.setTimeout = ((fn: TimerHandler, ms?: number, ...args: unknown[]) => {
+    if (ms === 8_000 && typeof fn === "function") return 81 as unknown as ReturnType<typeof setTimeout>;
+    return originalSetTimeout(fn, ms, ...args);
+  }) as typeof setTimeout;
+  globalThis.clearTimeout = ((id?: unknown) => {
+    cleared.push(id);
+    return originalClearTimeout(id as never);
+  }) as typeof clearTimeout;
+
+  try {
+    stubCollectionsFetch((url) => {
+      if (url.endsWith("/api/collections/followed")) {
+        return new Response(JSON.stringify({ publications: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(null, { status: 204 });
+    });
+
+    const { unmount } = renderFollowButton({}, { user: { id: "u1", email: "ada@example.com" } });
+    const follow = await screen.findByRole("button", { name: "Follow collection" });
+    await waitFor(() => assert.equal(follow.hasAttribute("disabled"), false));
+    fireEvent.click(follow);
+    await screen.findByRole("button", { name: "Undo" });
+    unmount();
+    assert.ok(cleared.includes(81));
+  } finally {
+    globalThis.setTimeout = originalSetTimeout;
+    globalThis.clearTimeout = originalClearTimeout;
+  }
+});
+
+test("FollowButton signed-out follow adds a Reader source locally", async () => {
+  const calls: string[] = [];
+  stubCollectionsFetch((url, method) => {
+    calls.push(`${method} ${url}`);
+    return new Response(JSON.stringify({ publications: [] }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  });
+
+  renderFollowButton();
+  const follow = await screen.findByRole("button", { name: "Follow collection" });
+  await waitFor(() => assert.equal(follow.hasAttribute("disabled"), false));
+  fireEvent.click(follow);
+
+  await screen.findByRole("button", { name: "Following collection ✓" });
+  assert.match(screen.getByRole("status").textContent ?? "", /New entries will appear in your Reader\./);
+  assert.match(screen.getByRole("status").textContent ?? "", /Sign in to keep it on every device\./);
+  await waitFor(() => {
+    const saved = JSON.parse(localStorage.getItem("coeus.prefs.v1") ?? "{}");
+    assert.ok(saved.customSources?.some((source: { id: string }) => source.id === "c:field-notes"));
+  });
+  assert.ok(!calls.some((entry) => entry.startsWith("POST /api/collections/follow")));
 });
 
 // ── SectionSwitches ────────────────────────────────────────────────────────
@@ -868,26 +1166,35 @@ test("Section switches are not rendered for a visitor", () => {
   assert.equal(container.innerHTML, "");
 });
 
+test("Section switches offer only Followers and Following toggles", () => {
+  render(<SectionSwitches isOwner initial={SECTIONS_ALL_ON} />);
+  assert.ok(screen.getByRole("switch", { name: "Followers" }));
+  assert.ok(screen.getByRole("switch", { name: "Following" }));
+  assert.equal(screen.queryByRole("switch", { name: "Reposts" }), null);
+  assert.equal(screen.queryByRole("switch", { name: "Replies" }), null);
+  assert.equal(screen.queryByRole("switch", { name: "Likes" }), null);
+  assert.equal(screen.queryByText(/who sees your likes/i), null);
+});
+
 test("Section switches toggle optimistically and roll back only the failed one", async () => {
   const bodies: Record<string, unknown>[] = [];
   globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body ?? "{}"));
     bodies.push(body);
-    // Fail the Replies toggle only; succeed everything else.
-    return new Response(null, { status: "showReplies" in body ? 503 : 204 });
+    return new Response(null, { status: "showFollowers" in body ? 503 : 204 });
   }) as typeof fetch;
 
   render(<SectionSwitches isOwner initial={SECTIONS_ALL_ON} />);
-  const reposts = screen.getByRole("switch", { name: "Reposts" });
-  const replies = screen.getByRole("switch", { name: "Replies" });
+  const followers = screen.getByRole("switch", { name: "Followers" });
+  const following = screen.getByRole("switch", { name: "Following" });
 
-  fireEvent.click(reposts); // succeeds → stays off
-  fireEvent.click(replies); // fails → rolls back on
+  fireEvent.click(following);
+  fireEvent.click(followers);
 
-  await waitFor(() => assert.equal(replies.getAttribute("aria-checked"), "true"));
-  assert.equal(reposts.getAttribute("aria-checked"), "false");
+  await waitFor(() => assert.equal(followers.getAttribute("aria-checked"), "true"));
+  assert.equal(following.getAttribute("aria-checked"), "false");
   assert.ok(screen.getByRole("status").textContent?.includes("Couldn’t save"));
-  assert.deepEqual(bodies, [{ showReposts: false }, { showReplies: false }]);
+  assert.deepEqual(bodies, [{ showFollowing: false }, { showFollowers: false }]);
 });
 
 test("Section switches PATCH just the one changed field", async () => {
@@ -898,7 +1205,7 @@ test("Section switches PATCH just the one changed field", async () => {
   }) as typeof fetch;
 
   render(<SectionSwitches isOwner initial={SECTIONS_ALL_ON} />);
-  fireEvent.click(screen.getByRole("switch", { name: "Likes" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Followers" }));
   await waitFor(() => assert.equal(bodies.length, 1));
-  assert.deepEqual(JSON.parse(bodies[0]), { showLikes: false });
+  assert.deepEqual(JSON.parse(bodies[0]), { showFollowers: false });
 });

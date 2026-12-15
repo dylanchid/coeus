@@ -16,12 +16,16 @@ import {
   catalogSourceIds,
   defaultSourceOrder,
   sanitizeCustomSources,
+  starterSourceOrder,
   storedSourceOrder,
 } from "./feeds/sources";
 
-const STORAGE_KEY = "coeus.prefs.v1";
-const LEGACY_BAREAGA_STORAGE_KEY = "bareaga.prefs.v1";
-const LEGACY_STORAGE_KEY = "brp.prefs.v1";
+export const PREFS_STORAGE_KEY = "coeus.prefs.v1";
+const STORAGE_KEY = PREFS_STORAGE_KEY;
+export const LEGACY_BAREAGA_PREFS_KEY = "bareaga.prefs.v1";
+const LEGACY_BAREAGA_STORAGE_KEY = LEGACY_BAREAGA_PREFS_KEY;
+export const LEGACY_BRP_PREFS_KEY = "brp.prefs.v1";
+const LEGACY_STORAGE_KEY = LEGACY_BRP_PREFS_KEY;
 
 const THEMES: ThemeMode[] = ["system", "light", "dark"];
 const FONTS: FontId[] = ["mono", "sans", "serif", "slab"];
@@ -125,19 +129,43 @@ function pick<T extends string | number>(
   return allowed.includes(value as T) ? (value as T) : fallback;
 }
 
+/** Raw browser snapshot from the three preference keys, without parsing or migration side effects. */
+export function readStoredPrefsSnapshot(
+  storage: Pick<Storage, "getItem"> = typeof window === "undefined" ? { getItem: () => null } : window.localStorage
+): { hasStoredPrefs: boolean; raw: string | null; hasLegacyBareagaKey: boolean; hasLegacyBrpKey: boolean } {
+  const hasCoeus = storage.getItem(STORAGE_KEY);
+  const hasLegacyBareagaKey = storage.getItem(LEGACY_BAREAGA_STORAGE_KEY) !== null;
+  const hasLegacyBrpKey = storage.getItem(LEGACY_STORAGE_KEY) !== null;
+  const raw =
+    hasCoeus ??
+    (hasLegacyBareagaKey ? storage.getItem(LEGACY_BAREAGA_STORAGE_KEY) : null) ??
+    (hasLegacyBrpKey ? storage.getItem(LEGACY_STORAGE_KEY) : null);
+  return {
+    hasStoredPrefs: Boolean(hasCoeus || hasLegacyBareagaKey || hasLegacyBrpKey),
+    raw,
+    hasLegacyBareagaKey,
+    hasLegacyBrpKey,
+  };
+}
+
 /** Sanitize partial prefs (load, import). Unknown ids/values fall back to defaults. */
 export function mergeWithDefaults(raw: Partial<UserPrefs> | null): UserPrefs {
   const base: UserPrefs = {
     ...DEFAULT_PREFS,
-    sourceOrder: [...DEFAULT_PREFS.sourceOrder],
+    sourceOrder: starterSourceOrder(false),
     hiddenSources: [],
     customSources: [],
   };
-  if (!raw || raw.version !== 1) return base;
+  // No stored record is a first visit. A stored record from before v1 keeps
+  // every other default, but stays on the frozen legacy starter set.
+  if (!raw) return base;
+  if (raw.version !== 1) {
+    return { ...base, sourceOrder: starterSourceOrder(true) };
+  }
 
   const customSources = sanitizeCustomSources(raw.customSources);
   const known = new Set(allSources(customSources).map((source) => source.id));
-  const order = storedSourceOrder(raw.sourceOrder, customSources) ?? base.sourceOrder;
+  const order = storedSourceOrder(raw.sourceOrder, customSources) ?? starterSourceOrder(true);
 
   const legacy = raw as Omit<Partial<UserPrefs>, "homeView"> & {
     homeView?: HomeViewId | "grid" | "gallery";
@@ -225,7 +253,9 @@ export class LocalPrefsStore implements PrefsStore {
       }
       return prefs;
     } catch {
-      return { ...DEFAULT_PREFS, sourceOrder: defaultSourceOrder() };
+      // A value was stored, so this is a returning visitor even though it
+      // cannot be parsed. Keep the desk they already had.
+      return { ...DEFAULT_PREFS, sourceOrder: starterSourceOrder(true) };
     }
   }
 

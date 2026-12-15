@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { pageMetadata } from "@/lib/siteMetadata";
 import { AppShell } from "@/components/AppShell";
 import { NoPublicCollectionsYet, PublicCollectionList } from "@/components/PublicCollectionList";
 import { DiscoverViewTabs } from "@/components/DiscoverViewTabs";
@@ -8,10 +9,11 @@ import { SupabaseFollowedFeedReader } from "@/lib/feeds/followedFeed.server";
 import { SupabaseCollectionPublicationStore } from "@/lib/publications/collectionPublicationStore.server";
 import { authenticateArchiveRequest, createAdminSupabaseClient } from "@/lib/supabase.server";
 
-export const metadata: Metadata = {
-  title: "Discover — Coeus",
+export const metadata: Metadata = pageMetadata({
+  title: "Discover",
+  path: "/discover",
   description: "Explore collections, articles, and links shared by people across the open web.",
-};
+});
 
 export const dynamic = "force-dynamic";
 
@@ -61,12 +63,12 @@ export default async function DiscoverPage({
   const viewerId = await authenticateArchiveRequest();
   if (!viewerId) {
     return (
-      <AppShell section="discover" subline="Content from the people you follow.">
+      <AppShell section="discover" subline="New collections from the people you follow.">
         <div className="discover-page">
           <DiscoverViewTabs current="following" />
           <p className="discover-following-empty">
             <Link href={`/signin?next=${encodeURIComponent("/discover?view=following")}`}>Sign in</Link> to see
-            collections and posts from the people you follow.
+            collections from the people you follow.
           </p>
         </div>
       </AppShell>
@@ -80,7 +82,7 @@ export default async function DiscoverPage({
   );
 
   return (
-    <AppShell section="discover" subline="Content from the people you follow.">
+    <AppShell section="discover" subline="New collections from the people you follow.">
       <div className="discover-page">
         <DiscoverViewTabs current="following" />
         <FollowingFeed items={feed.items} hasMore={feed.hasMore} offset={offset} pageSize={PAGE_SIZE} />

@@ -112,6 +112,26 @@ async function createReply(page: Page, targetId: string, body: string, parentId?
   return (await response.json() as { replyId: string }).replyId;
 }
 
+test("profile shelf shows collection index without visitor follow counts", async ({ browser, establishedUser }) => {
+  const { page: ownerPage, handle } = establishedUser;
+  const suffix = Math.random().toString(36).slice(2, 8);
+  const publication = await seedCollection(ownerPage, suffix);
+
+  const visitorContext = await browser.newContext();
+  const visitorPage = await visitorContext.newPage();
+  try {
+    await visitorPage.goto(`/@${handle}`);
+    await expect(visitorPage.getByText("[COLLECTION]")).toBeVisible();
+    await expect(visitorPage.getByRole("link", { name: publication.name })).toBeVisible();
+    await expect(visitorPage.getByRole("link", { name: "RSS ↗" })).toBeVisible();
+    await expect(visitorPage.getByRole("button", { name: "Copy link" })).toBeVisible();
+    await expect(visitorPage.getByRole("link", { name: `Follow @${handle}` })).toBeVisible();
+    await expect(visitorPage.getByText("followers", { exact: false })).toHaveCount(0);
+  } finally {
+    await visitorContext.close();
+  }
+});
+
 test("a second signed-in user can follow a published collection", async ({ browser, establishedUser }) => {
   const { page: ownerPage, handle } = establishedUser;
   const suffix = Math.random().toString(36).slice(2, 8);
@@ -124,10 +144,11 @@ test("a second signed-in user can follow a published collection", async ({ brows
     await followerPage.goto(`/c/${publication.slug}`);
     await expect(followerPage.getByRole("heading", { name: publication.name })).toBeVisible();
 
-    const follow = followerPage.getByRole("button", { name: "Follow" });
+    const heroActions = followerPage.locator(".public-collection-hero");
+    const follow = heroActions.getByRole("button", { name: "Follow collection" });
     await expect(follow).toBeEnabled();
     await follow.click();
-    await expect(followerPage.getByRole("button", { name: "Following ✓" })).toBeVisible();
+    await expect(heroActions.getByRole("button", { name: "Following collection ✓" })).toBeVisible();
 
     const followed = await followerPage.request.get("/api/collections/followed");
     expect(followed.ok(), await followed.text()).toBeTruthy();
@@ -210,8 +231,8 @@ test("a profile follower loses a private collection after revocation", async ({ 
   try {
     await signIn(followerPage, newEstablishedUser());
     await followerPage.goto(`/@${handle}`);
-    await followerPage.getByRole("button", { name: "Follow" }).click();
-    await expect(followerPage.getByRole("button", { name: "Following ✓" })).toBeVisible();
+    await followerPage.getByRole("button", { name: `Follow @${handle}` }).click();
+    await expect(followerPage.getByRole("button", { name: `Following @${handle} ✓` })).toBeVisible();
 
     await followerPage.goto(`/c/${publication.slug}`);
     await expect(followerPage.getByRole("heading", { name: publication.name })).toBeVisible();
@@ -235,7 +256,7 @@ test("profile feed and thread cursor links walk real page boundaries", async ({ 
   const suffix = Math.random().toString(36).slice(2, 8);
   await seedPaginatedProfile(page, suffix);
 
-  for (const tab of ["collections", "posts"] as const) {
+  for (const tab of ["collections"] as const) {
     await page.goto(`/@${handle}?tab=${tab}`);
     const older = page.getByRole("link", { name: "Older →" });
     await expect(older).toBeVisible();
@@ -250,10 +271,7 @@ test("profile feed and thread cursor links walk real page boundaries", async ({ 
     await createReply(page, publication.id, `Thread reply ${suffix}-${index}`, root);
   });
 
-  await page.goto(`/@${handle}?tab=replies`);
-  const threadLink = page.getByRole("link", { name: "View all 201 replies →" });
-  await expect(threadLink).toBeVisible();
-  await threadLink.click();
+  await page.goto(`/@${handle}/replies/${root}`);
   await expect(page).toHaveURL(new RegExp(`/@${handle}/replies/${root}$`));
   await expect(page.getByRole("link", { name: "Older replies →" })).toBeVisible();
   await page.getByRole("link", { name: "Older replies →" }).click();

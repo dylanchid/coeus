@@ -19,12 +19,26 @@ import { ReaderToolbar } from "./ReaderToolbar";
 import { ReaderFeedback } from "./ReaderFeedback";
 import { ReaderContent } from "./ReaderContent";
 import { ReaderOverlays } from "./ReaderOverlays";
+import { ReaderIntro } from "./ReaderIntro";
 import { ReaderReturnBar } from "./ReaderReturnBar";
+import {
+  dismissFirstRunHint,
+  FirstRunReaderHint,
+  FirstRunSetup,
+  useFirstRunSetupGate,
+} from "./FirstRunSetup";
+import { useAuth } from "./AuthProvider";
 
 const EMPTY_SOURCE_IDS: string[] = [];
 
 export function NewsApp() {
   const { prefs, updatePrefs } = usePreferences();
+  const { status: authStatus, profile } = useAuth();
+  const { setupOpen, hintVisible, refresh: refreshSetupGate } = useFirstRunSetupGate(
+    prefs,
+    authStatus,
+    profile
+  );
   const { archive, updateArchive } = useArchive();
   const { slashOpen, closeSlash, openSettings, setReaderSlash } = useChrome();
   const { topic, persist, changeTopic, onSearchChange } = useNewsPrefs(updatePrefs);
@@ -144,7 +158,11 @@ export function NewsApp() {
   });
 
   if (!prefs) {
-    return <p className="boot">Loading…</p>;
+    return (
+      <AppShell section="reader">
+        <ReaderIntro />
+      </AppShell>
+    );
   }
 
   return (
@@ -167,6 +185,14 @@ export function NewsApp() {
         multiSelect={multiSelect}
         changeMultiSelect={changeMultiSelect}
         toggleCategory={toggleCategory}
+      />
+
+      <FirstRunReaderHint
+        visible={hintVisible}
+        onDismiss={() => {
+          dismissFirstRunHint();
+          refreshSetupGate();
+        }}
       />
 
       <ReaderFeedback
@@ -208,6 +234,13 @@ export function NewsApp() {
 
       <ReaderReturnBar show={showBackToTop} statusText={statusText} />
 
+      <FirstRunSetup
+        key={setupOpen ? "first-run-open" : "first-run-closed"}
+        open={setupOpen}
+        prefs={prefs}
+        onUpdatePrefs={(update) => updatePrefs(update)}
+        onFinished={refreshSetupGate}
+      />
     </AppShell>
   );
 }
