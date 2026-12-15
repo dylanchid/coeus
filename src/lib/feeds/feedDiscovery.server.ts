@@ -28,7 +28,9 @@ function isSubstackHomepage(url: URL): boolean {
 async function tryParseAsFeed(text: string): Promise<ParsedFeed | null> {
   try {
     const feed = await parser.parseString(text);
-    return feed.items?.length ? feed : null;
+    // A newly published collection can have a valid feed before its first
+    // piece is added. Keep that feed addable instead of treating it as HTML.
+    return Array.isArray(feed.items) ? feed : null;
   } catch {
     return null;
   }

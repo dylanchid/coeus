@@ -1,3 +1,4 @@
+import { isCollectionSourceId } from "./feeds/collectionSource.ts";
 import type { SourceFeed } from "./types";
 
 type Entry = {
@@ -29,7 +30,10 @@ export function writeClientCache(
   key: string,
   data: { sources: SourceFeed[]; updatedAt: string }
 ): void {
-  memory.set(key, { ...data, savedAt: Date.now() });
+  // Collection entries need a current visibility check on each Reader load.
+  const sources = data.sources.filter((source) => !isCollectionSourceId(source.id));
+  if (sources.length === 0 && data.sources.length > 0) return;
+  memory.set(key, { ...data, sources, savedAt: Date.now() });
   // Bound memory
   if (memory.size > 20) {
     const oldest = [...memory.entries()].sort(

@@ -27,7 +27,7 @@ export async function createRequestSupabaseClient(): Promise<SupabaseClient> {
 }
 
 export function adminSupabaseKey(): string {
-  return requiredEnvironment("SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SECRET_KEY");
+  return requiredEnvironment("SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY");
 }
 
 export function createAdminSupabaseClient(): SupabaseClient {

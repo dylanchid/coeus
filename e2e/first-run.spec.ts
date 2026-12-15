@@ -30,9 +30,10 @@ test.describe("guided first-run setup", () => {
     await dialog.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByRole("dialog", { name: /claim an @handle/i })).toBeVisible();
     await page.getByRole("button", { name: "Skip, just read" }).click();
-    const stored = await page.evaluate(() => window.localStorage.getItem("coeus.prefs.v1"));
-    const prefs = JSON.parse(stored ?? "{}");
-    expect(prefs.sourceOrder).toEqual([
+    await expect.poll(() => page.evaluate(() => {
+      const stored = window.localStorage.getItem("coeus.prefs.v1");
+      return JSON.parse(stored ?? "{}").sourceOrder;
+    })).toEqual([
       "lithub",
       "parisreview",
       "longreads",

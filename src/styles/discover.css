@@ -35,6 +35,17 @@
 .add-source-list li { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.25rem 0.3rem; border: 1px solid var(--line); font-size: var(--text-label); color: var(--fg); }
 .add-source-list button { padding: 0; border: 0; background: none; color: var(--link); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 
+.opml-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
+.opml-controls > div { display: grid; gap: 0.2rem; margin-right: auto; }
+.opml-controls strong { color: var(--fg); font: 700 var(--text-meta) var(--font); }
+.opml-controls span, .opml-controls p { color: var(--muted); font: var(--text-label) var(--font); }
+.opml-controls .opml-import, .opml-controls button { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 0.75rem; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: var(--text-label) var(--font); cursor: pointer; }
+.opml-controls .opml-import input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.opml-controls .opml-import:focus-within, .opml-controls button:focus-visible { outline: 2px solid var(--focus-ring, var(--link)); outline-offset: 2px; }
+.opml-controls button:disabled { opacity: 0.5; cursor: default; }
+.opml-controls p { flex-basis: 100%; margin: 0; }
+.opml-controls p[role="alert"] { color: var(--text-danger, var(--error)); }
+
 /* —— Toolbar: search (left) + sort + add-your-own (right), one line —— */
 .discover-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) 8rem minmax(17rem, 23rem); gap: 1.25rem; align-items: start; padding: 0.85rem 0; border-bottom: 1px solid var(--line); }
 .discover-toolbar .add-source-form { gap: 0.4rem; }

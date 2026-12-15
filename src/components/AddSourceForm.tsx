@@ -20,11 +20,13 @@ type PreviewResponse =
 export function AddSourceForm({
   prefs,
   onChange,
+  initialFeed = "",
 }: {
   prefs: UserPrefs;
   onChange: (patch: Partial<UserPrefs>) => void;
+  initialFeed?: string;
 }) {
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState(initialFeed);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -35,6 +37,9 @@ export function AddSourceForm({
   const runPreview = async () => {
     const trimmed = url.trim();
     if (!trimmed) return;
+    const address = trimmed === initialFeed && initialFeed.startsWith("/c/")
+      ? new URL(initialFeed, window.location.origin).toString()
+      : trimmed;
     setLoading(true);
     setError("");
     setPreview(null);
@@ -43,7 +48,7 @@ export function AddSourceForm({
       const response = await fetch("/api/sources/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: trimmed }),
+        body: JSON.stringify({ url: address }),
       });
       const data = (await response.json()) as PreviewResponse;
       if (!data.ok) {

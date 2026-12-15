@@ -11,7 +11,13 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dm-sans" });
 const newsreader = Newsreader({ subsets: ["latin"], variable: "--font-newsreader" });
-const pochaevsk = Pochaevsk({ subsets: ["latin"], weight: "400", variable: "--font-pochaevsk" });
+const pochaevsk = Pochaevsk({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-pochaevsk",
+  fallback: ["Georgia", "serif"],
+  adjustFontFallback: false,
+});
 const robotoSlab = Roboto_Slab({ subsets: ["latin"], variable: "--font-roboto-slab" });
 const syne = Syne({ subsets: ["latin"], variable: "--font-syne" });
 const fontVariables = [

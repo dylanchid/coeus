@@ -200,7 +200,11 @@ export default async function PublicCollectionPage({
       section="archive"
       footerNote={
         rssAvailable ? (
-          <>Published with Coeus. <a href={rssHref}>Subscribe via RSS</a></>
+          <>
+            Published with Coeus. <a href={rssHref}>Subscribe via RSS</a>
+            {" · "}
+            <Link href={`/sources?feed=${encodeURIComponent(rssHref)}`}>Add RSS to your Reader</Link>
+          </>
         ) : (
           <>Published with Coeus.</>
         )

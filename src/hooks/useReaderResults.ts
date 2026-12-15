@@ -32,10 +32,13 @@ export function useReaderResults({ sources, scopedSources, search, prefs, topic,
     if (!prefs) return undefined;
     const hidden = new Set(prefs.hiddenSources);
     const remaining = visibleSourceIds(prefs.sourceOrder, hidden, topic);
-    if (prefs.sourceOrder.every((id) => hidden.has(id))) {
+    if (sources.length === 0 && prefs.sourceOrder.length > 0 && prefs.sourceOrder.every((id) => hidden.has(id))) {
       return "All sources are hidden. Open Settings → Sources.";
     }
-    if (topic !== "all" && remaining.length === 0 && !loading) {
+    if (sources.length === 0 && prefs.sourceOrder.length === 0 && !loading) {
+      return "No sources enabled. Open Settings → Sources.";
+    }
+    if (sources.length === 0 && topic !== "all" && remaining.length === 0 && !loading) {
       return `No visible sources for “${topic}”. Adjust Sources in Settings.`;
     }
     if (search.trim()) {
