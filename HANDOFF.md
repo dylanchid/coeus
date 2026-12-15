@@ -19,7 +19,7 @@ as such.
 - **Accounts + synced archive** — shipped (`bareaga_web-6j1`, closed 2026-09-04). Passwordless Supabase Auth; `SyncedArchiveRepository` is the wired repository, so a signed-in browser gets authenticated background sync with a durable local operation queue. Anonymous use stays local-only.
 - **Public collections** — shipped (`bareaga_web-5bv`, closed 2026-09-04). `/c` listing and `/c/[slug]` pages with curator notes, attribution, owner-controlled visibility, RSS output, and signed-in follow/unfollow.
 - **Profiles + person graph + posts/replies/reposts/likes** — shipped (`bareaga_web-nfq` phases 1–4, 2026-09-07). Public profile at `/u/[handle]` with `followers`/`following` pages; owner-console affordances inline via an `isOwner` flag.
-- **Observability** — structured `serverLog` boundary on every API route; `/api/health` probe; uptime + log-threshold GitHub Actions alerting (`bareaga_web-yg4`).
+- **Observability** — structured `serverLog` boundary on every API route; `/api/health` probe; uptime + log-threshold + storage-growth GitHub Actions workflows (`bareaga_web-yg4`, scheduled crons hibernated to manual `workflow_dispatch` pre-launch until `bareaga_web-5p8.2`).
 - **Open near-term work** — see `bd ready`. UI-orchestration extraction (`bareaga_web-cqi`), `src/lib` domain-folder moves (`bareaga_web-a2n`), Playwright E2E (`bareaga_web-ubj`), notifications (`bareaga_web-80m`).
 - **Living research** — [`docs/codebase-findings.md`](docs/codebase-findings.md) indexes bottleneck and risk findings (F-01…). It is not a task list and not yet a plan; HANDOFF still wins on what ships.
 
@@ -106,7 +106,17 @@ Cached columns must remain visible during background refresh, and one failed bat
 
 Fonts are self-hosted through `next/font` in `src/app/layout.tsx`. The old Gallery UI has been removed; preference migration still maps legacy `gallery` values to Focus and must remain until that migration is intentionally retired.
 
-## Validation
+## Validation & branch workflow
+
+Day-to-day changes push directly to `dev`; `main` is reserved for periodic batch release PRs (`dev` → `main`) to Production.
+
+For everyday edits, run only the fast changed-file check (no full suite or production build needed):
+
+```bash
+npm run check:changed
+```
+
+For cross-cutting refactors or before cutting a `dev` → `main` release:
 
 ```bash
 npm test
@@ -115,7 +125,7 @@ npm run lint
 npm run build
 ```
 
-The test command covers feed contracts/orchestration, refresh limiting, archive validation/migrations, exports, ranking, and source preferences.
+`npm test` covers the full unit + jsdom UI suite (feed contracts/orchestration, refresh limiting, archive validation/migrations, exports, ranking, and source preferences). Run `npm run test:db` for `supabase/` schema changes and `npm run test:e2e` for browser journeys.
 
 ## Known boundaries
 

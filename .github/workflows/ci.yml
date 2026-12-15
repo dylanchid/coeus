@@ -1,25 +1,39 @@
 name: CI
 
-# Run checks that match the files changed in a PR. PRs get the fast Node gate
-# (lint, types, tests); Vercel's preview build covers the production build.
-# The browser suite runs on PRs only when data/auth code or the schema changed,
-# and always after merge to main. Dependency audit runs nightly in audit.yml.
+# Two-tier pre-launch pipeline:
+# 1. `dev` trunk (direct pushes + PRs targeting `dev`): ~40s fast gate running
+#    `npm run check:changed` (changed-file ESLint, TypeScript, and affected
+#    unit/UI tests only). Runs pgTAP only when `supabase/` changes; never runs
+#    Playwright E2E. Pure docs/Beads pushes to `dev` skip CI completely.
+# 2. `main` release PRs (`dev` -> `main`): full path-classified gate (`quality`
+#    full suite + `database` pgTAP when schema changed + `e2e` Playwright when
+#    runtime/UI/integration code changed). Check names stay stable for branch
+#    protection. Dependency audit runs weekly in `audit.yml`.
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [dev]
+    paths-ignore:
+      - "docs/**"
+      - "*.md"
+      - ".beads/**"
+      - ".claude/**"
+      - ".codex/**"
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
   changes:
     runs-on: ubuntu-latest
     outputs:
+      mode: ${{ steps.scope.outputs.mode }}
+      base_sha: ${{ steps.scope.outputs.base_sha }}
+      head_sha: ${{ steps.scope.outputs.head_sha }}
       quality: ${{ steps.scope.outputs.quality }}
       database: ${{ steps.scope.outputs.database }}
       e2e: ${{ steps.scope.outputs.e2e }}
@@ -31,40 +45,78 @@ jobs:
         id: scope
         env:
           EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_SHA: ${{ github.sha }}
         shell: bash
         run: |
-          if [[ "$EVENT_NAME" == push ]]; then
-            echo 'quality=true' >> "$GITHUB_OUTPUT"
-            echo 'database=false' >> "$GITHUB_OUTPUT"
-            echo 'e2e=true' >> "$GITHUB_OUTPUT"
-            exit 0
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            mode="fast"
+            head_sha="$PUSH_SHA"
+            if [[ "$PUSH_BEFORE" =~ ^0+$ ]] || ! git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
+              if git cat-file -e "origin/main^{commit}" 2>/dev/null; then
+                base_sha="$(git merge-base origin/main "$head_sha")"
+              elif git cat-file -e "${head_sha}~1^{commit}" 2>/dev/null; then
+                base_sha="$(git rev-parse "${head_sha}~1")"
+              else
+                base_sha="$head_sha"
+              fi
+            else
+              base_sha="$PUSH_BEFORE"
+            fi
+          else
+            base_sha="$PR_BASE_SHA"
+            head_sha="$PR_HEAD_SHA"
+            if [[ "$PR_BASE_REF" == "dev" ]]; then
+              mode="fast"
+            else
+              mode="full"
+            fi
           fi
 
-          git diff --name-only -z "$BASE_SHA" "$HEAD_SHA" > "$RUNNER_TEMP/ci-changed-files"
           quality=false
           database=false
           e2e=false
-          while IFS= read -r -d '' file; do
-            case "$file" in
-              docs/*|README.md|HANDOFF.md|AGENTS.md|CLAUDE.md|.beads/*) ;;
-              *) quality=true ;;
-            esac
-            case "$file" in
-              supabase/*|.github/workflows/ci.yml)
-                database=true ;;
-            esac
-            case "$file" in
-              src/lib/*|src/app/api/*|src/proxy.*|e2e/*|supabase/*|package-lock.json|playwright.config.*|next.config.*|vercel.json|.github/workflows/ci.yml)
-                e2e=true ;;
-            esac
-          done < "$RUNNER_TEMP/ci-changed-files"
-          echo "quality=$quality" >> "$GITHUB_OUTPUT"
-          echo "database=$database" >> "$GITHUB_OUTPUT"
-          echo "e2e=$e2e" >> "$GITHUB_OUTPUT"
 
-  # Node quality gates: ESLint, TypeScript, and tests (unit + jsdom UI).
+          if [[ "$base_sha" != "$head_sha" ]]; then
+            git diff --name-only -z "$base_sha" "$head_sha" > "$RUNNER_TEMP/ci-changed-files"
+            while IFS= read -r -d '' file; do
+              case "$file" in
+                docs/*|*.md|.beads/*|.claude/*|.codex/*) ;;
+                *) quality=true ;;
+              esac
+              case "$file" in
+                supabase/*)
+                  database=true ;;
+                .github/workflows/ci.yml)
+                  if [[ "$mode" == "full" ]]; then
+                    database=true
+                  fi ;;
+              esac
+              if [[ "$mode" == "full" ]]; then
+                case "$file" in
+                  *.test.mjs|*.test.ts|*.test.tsx) ;;
+                  src/app/*|src/components/*|src/hooks/*|src/lib/*.server.ts|src/lib/*Api.ts|src/proxy.*|e2e/*|supabase/migrations/*|supabase/config.toml|package-lock.json|playwright.config.*|next.config.*|vercel.json|.github/workflows/ci.yml)
+                    e2e=true ;;
+                esac
+              fi
+            done < "$RUNNER_TEMP/ci-changed-files"
+          fi
+
+          {
+            echo "mode=$mode"
+            echo "base_sha=$base_sha"
+            echo "head_sha=$head_sha"
+            echo "quality=$quality"
+            echo "database=$database"
+            echo "e2e=$e2e"
+          } >> "$GITHUB_OUTPUT"
+
+  # Node quality gate:
+  # - `fast` mode (`dev`): changed-file ESLint, TypeScript, and affected unit/UI tests.
+  # - `full` mode (`main` PRs): full repo ESLint, TypeScript, and all unit + jsdom UI tests.
   # No production secrets are used.
   quality:
     needs: changes
@@ -81,6 +133,8 @@ jobs:
         run: exit 1
 
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -89,19 +143,30 @@ jobs:
 
       - run: npm ci
 
-      - name: Lint
+      - name: Fast changed checks (lint + typecheck + affected tests)
+        if: needs.changes.outputs.mode == 'fast'
+        env:
+          BASE_SHA: ${{ needs.changes.outputs.base_sha }}
+          HEAD_SHA: ${{ needs.changes.outputs.head_sha }}
+        run: npm run check:changed -- --base "$BASE_SHA" --head "$HEAD_SHA"
+
+      - name: Lint (full)
+        if: needs.changes.outputs.mode != 'fast'
         run: npm run lint
 
-      - name: Typecheck
+      - name: Typecheck (full)
+        if: needs.changes.outputs.mode != 'fast'
         run: npx tsc --noEmit
 
       # Tests run with NO Supabase env: the unit/UI suites exercise the
       # no-client fallback path and inject fakes elsewhere. Real values here
       # would make SignInPanel construct a live client and break that test.
-      - name: Tests (unit)
+      - name: Tests (unit - full)
+        if: needs.changes.outputs.mode != 'fast'
         run: npm run test:unit
 
-      - name: Tests (jsdom UI)
+      - name: Tests (jsdom UI - full)
+        if: needs.changes.outputs.mode != 'fast'
         run: npm run test:ui
 
   # Supabase pgTAP migrations and database tests. GitHub-hosted ubuntu runners
@@ -152,7 +217,21 @@ jobs:
         with:
           version: 2.75.0
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Install Playwright system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
 
       # A disposable Supabase stack for the authenticated journeys. Migrations
       # are applied on start; no production data or secrets are involved.

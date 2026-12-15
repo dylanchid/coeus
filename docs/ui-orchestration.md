@@ -13,7 +13,7 @@ Rules for every slice:
   composition shell.
 - Public behavior and accessibility are preserved — same DOM, roles, focus
   order, keyboard handling.
-- `npm test` (incl. `test:ui`), `npx tsc --noEmit`, `npm run lint` stay green.
+- `npm run check:changed` stays green on each slice (the full `npm test` suite runs on release PRs to `main`).
 
 ## `AppProviders.tsx` (177 → target ≤ 90 line shell) — **done (`bareaga_web-2ju`, 2026-09-09)**
 

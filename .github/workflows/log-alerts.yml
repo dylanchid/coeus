@@ -17,8 +17,10 @@ name: Log thresholds
 # Optional: VERCEL_PROJECT, VERCEL_TEAM_ID, ALERT_WEBHOOK_URL.
 
 on:
-  schedule:
-    - cron: "*/30 * * * *"
+  # Hibernated pre-launch while there are no external users; re-enable before
+  # onboarding external pilot users (tracked in bareaga_web-5p8.2).
+  # schedule:
+  #   - cron: "*/30 * * * *"
   workflow_dispatch:
     inputs:
       window:
