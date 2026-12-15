@@ -26,7 +26,12 @@
     "smoke:health": "node --import tsx scripts/health-smoke.mts",
     "check:log-thresholds": "node --import tsx scripts/log-thresholds.mts",
     "check:storage-growth": "node --import tsx scripts/storage-growth.mts",
-    "purge:preview-reader-cache": "node --import tsx scripts/purge-preview-reader-cache.mts"
+    "purge:preview-reader-cache": "node --import tsx scripts/purge-preview-reader-cache.mts",
+    "features:status": "node --import tsx scripts/features-cli.mts status",
+    "features:crawl": "node --import tsx scripts/features-crawl.mts",
+    "features:proposals": "node --import tsx scripts/features-cli.mts proposals",
+    "features:approve": "node --import tsx scripts/features-cli.mts approve",
+    "features:audit-routes": "node --import tsx scripts/features-cli.mts audit-routes"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",

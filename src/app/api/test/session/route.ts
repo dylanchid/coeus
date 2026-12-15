@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
  * Test-only sign-in. Playwright's authenticated journeys — and local profile
  * work when OAuth redirect URIs aren't configured for localhost — need a
  * deterministic signed-in session without a real OAuth round trip, so this
- * route creates/reuses the requested test user through local email/password
+ * route creates/reuses the requested test user through admin-created, confirmed test accounts and password
  * auth on a request-scoped client, which writes the same `sb-*` cookies the
  * OAuth callback would.
  *
@@ -52,13 +52,14 @@ export async function POST(request: Request): Promise<Response> {
   const supabase = await createRequestSupabaseClient();
   const password = `coeus-dev-${email}`;
 
-  const { error: signUpError } = await supabase.auth.signUp({
-    email,
-    password,
-    options: userMetadata ? { data: userMetadata } : undefined,
+  // Reserved test accounts use the admin boundary: hosted signup may require
+  // email confirmation or rate-limit public signup even when this route is armed.
+  const admin = createAdminSupabaseClient();
+  const { error: createError } = await admin.auth.admin.createUser({
+    email, password, email_confirm: true, user_metadata: userMetadata,
   });
-  if (signUpError && !/already|registered|exists/i.test(signUpError.message)) {
-    return Response.json({ error: signUpError.message }, { status: 502 });
+  if (createError && !/already|registered|exists/i.test(createError.message)) {
+    return Response.json({ error: createError.message }, { status: 502 });
   }
 
   const { data: session, error: signInError } = await supabase.auth.signInWithPassword({ email, password });

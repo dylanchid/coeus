@@ -39,6 +39,7 @@ Primitives today: `visibility`, `types`, `httpRetry`, `fixedWindowBudget`,
 | **publications** | `collectionPublication*`, `post*`, `postPublication*`, `publicProfile` | Publishing collections and posts; the owned-item derive layer. |
 | **conversations** | `conversation*`, `engagement*` | Replies, likes, reposts, and their indirect-visibility derive. |
 | **profiles** | `profile*`, `profileFollow*`, `followListPage.server`, `publicProfile` (shared with publications) | Profile identity, handles, follow graph, media, sections, tabs. |
+| **verification** | `verification/` | Local product taxonomy, verification evidence, SQLite history, staged proposals and dev tooling. |
 | **feeds** | `feed*`, `feeds`, `followedFeed*`, `ranking`, `sources`, `sourcePreview*`, `search`, `summary`, `slashCommands`, `fuzzy` | RSS ingestion, discovery, caching, ranking, the followed-feed view. |
 | **destinations** | `destination*`, `notion*`, `obsidian*`, `deliveryLog`, `shareDestination` | Outbound delivery of the archive to Notion / Obsidian. |
 

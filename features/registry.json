@@ -1,0 +1,2802 @@
+{
+  "version": 1,
+  "screens": [
+    {
+      "id": "screen.reader",
+      "title": "Reader",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/app/page.tsx",
+        "src/components/NewsApp.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "reader",
+      "kind": "page",
+      "routes": [
+        "/"
+      ],
+      "authMode": "either",
+      "states": [
+        {
+          "id": "screen.reader.first-visit-empty",
+          "title": "First visit empty",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/page.tsx",
+            "src/components/NewsApp.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "anonymous",
+          "setup": "reader.first-visit-empty"
+        },
+        {
+          "id": "screen.reader.populated-grid",
+          "title": "Populated grid",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/page.tsx",
+            "src/components/NewsApp.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "reader.populated-grid"
+        },
+        {
+          "id": "screen.reader.ranked-with-reasons",
+          "title": "Ranked with reasons",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/page.tsx",
+            "src/components/NewsApp.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "reader.ranked-with-reasons"
+        },
+        {
+          "id": "screen.reader.source-inline-error",
+          "title": "Source inline error",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/page.tsx",
+            "src/components/NewsApp.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "reader.source-inline-error"
+        },
+        {
+          "id": "screen.reader.filter-active",
+          "title": "Filter active",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/page.tsx",
+            "src/components/NewsApp.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "reader.filter-active"
+        }
+      ]
+    },
+    {
+      "id": "screen.sources",
+      "title": "Sources",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/app/sources/page.tsx",
+        "src/components/DiscoverSourcesApp.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "sources",
+      "kind": "page",
+      "routes": [
+        "/sources"
+      ],
+      "authMode": "either",
+      "states": [
+        {
+          "id": "screen.sources.catalog",
+          "title": "Catalog",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/sources/page.tsx",
+            "src/components/DiscoverSourcesApp.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "sources.catalog"
+        },
+        {
+          "id": "screen.sources.filter-active",
+          "title": "Filter active",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/sources/page.tsx",
+            "src/components/DiscoverSourcesApp.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "sources.filter-active"
+        },
+        {
+          "id": "screen.sources.custom-source-error",
+          "title": "Custom source error",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/sources/page.tsx",
+            "src/components/DiscoverSourcesApp.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "sources.custom-source-error"
+        },
+        {
+          "id": "screen.sources.source-added",
+          "title": "Source added",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/sources/page.tsx",
+            "src/components/DiscoverSourcesApp.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "sources.source-added"
+        }
+      ]
+    },
+    {
+      "id": "screen.archive",
+      "title": "Archive",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/app/archive/page.tsx",
+        "src/components/ArchiveApp.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "archive",
+      "kind": "page",
+      "routes": [
+        "/archive"
+      ],
+      "authMode": "either",
+      "states": [
+        {
+          "id": "screen.archive.empty",
+          "title": "Empty",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/archive/page.tsx",
+            "src/components/ArchiveApp.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "archive.empty"
+        },
+        {
+          "id": "screen.archive.populated",
+          "title": "Populated",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/archive/page.tsx",
+            "src/components/ArchiveApp.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "archive.populated"
+        },
+        {
+          "id": "screen.archive.filter-active",
+          "title": "Filter active",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/archive/page.tsx",
+            "src/components/ArchiveApp.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "archive.filter-active"
+        },
+        {
+          "id": "screen.archive.sync-error",
+          "title": "Sync error",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/archive/page.tsx",
+            "src/components/ArchiveApp.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "authenticated",
+          "setup": "archive.sync-error"
+        },
+        {
+          "id": "screen.archive.destinations",
+          "title": "Sync destinations",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/components/DestinationsPanel.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "archive.destinations"
+        }
+      ]
+    },
+    {
+      "id": "screen.discover",
+      "title": "Discover",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/app/discover/page.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "discover",
+      "kind": "page",
+      "routes": [
+        "/discover"
+      ],
+      "authMode": "either",
+      "states": [
+        {
+          "id": "screen.discover.signed-out",
+          "title": "Signed out",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/discover/page.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "anonymous",
+          "setup": "discover.signed-out"
+        },
+        {
+          "id": "screen.discover.populated",
+          "title": "Populated",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/discover/page.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "discover.populated"
+        }
+      ]
+    },
+    {
+      "id": "screen.collections",
+      "title": "Collections",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/app/c/page.tsx",
+        "src/components/PublicCollectionList.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "collections",
+      "kind": "page",
+      "routes": [
+        "/c"
+      ],
+      "authMode": "either",
+      "states": [
+        {
+          "id": "screen.collections.empty",
+          "title": "Empty",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/c/page.tsx",
+            "src/components/PublicCollectionList.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "collections.empty"
+        },
+        {
+          "id": "screen.collections.populated",
+          "title": "Populated",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/c/page.tsx",
+            "src/components/PublicCollectionList.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "collections.populated"
+        }
+      ]
+    },
+    {
+      "id": "screen.collection",
+      "title": "Public collection",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/app/c/[slug]/page.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "collection",
+      "kind": "page",
+      "routes": [
+        "/c/[slug]"
+      ],
+      "authMode": "either",
+      "states": [
+        {
+          "id": "screen.collection.signed-out",
+          "title": "Signed out",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/c/[slug]/page.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "anonymous",
+          "setup": "collection.signed-out"
+        },
+        {
+          "id": "screen.collection.signed-in-owner",
+          "title": "Signed in owner",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/c/[slug]/page.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "authenticated",
+          "setup": "collection.signed-in-owner"
+        }
+      ]
+    },
+    {
+      "id": "screen.profile",
+      "title": "Public profile",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/app/u/[handle]/page.tsx",
+        "src/components/ProfileView.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "profile",
+      "kind": "page",
+      "routes": [
+        "/u/[handle]",
+        "/@[handle]"
+      ],
+      "authMode": "either",
+      "states": [
+        {
+          "id": "screen.profile.signed-out",
+          "title": "Signed out",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/u/[handle]/page.tsx",
+            "src/components/ProfileView.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "anonymous",
+          "setup": "profile.signed-out"
+        },
+        {
+          "id": "screen.profile.signed-in-owner",
+          "title": "Signed in owner",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/u/[handle]/page.tsx",
+            "src/components/ProfileView.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "authenticated",
+          "setup": "profile.signed-in-owner"
+        }
+      ]
+    },
+    {
+      "id": "screen.followers",
+      "title": "Followers",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/app/u/[handle]/followers/page.tsx",
+        "src/components/ProfileFollowList.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "followers",
+      "kind": "page",
+      "routes": [
+        "/u/[handle]/followers",
+        "/@[handle]/followers"
+      ],
+      "authMode": "either",
+      "states": [
+        {
+          "id": "screen.followers.empty",
+          "title": "Empty",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/u/[handle]/followers/page.tsx",
+            "src/components/ProfileFollowList.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "followers.empty"
+        },
+        {
+          "id": "screen.followers.populated",
+          "title": "Populated",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/u/[handle]/followers/page.tsx",
+            "src/components/ProfileFollowList.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "followers.populated"
+        }
+      ]
+    },
+    {
+      "id": "screen.following",
+      "title": "Following",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/app/u/[handle]/following/page.tsx",
+        "src/components/ProfileFollowList.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "following",
+      "kind": "page",
+      "routes": [
+        "/u/[handle]/following",
+        "/@[handle]/following"
+      ],
+      "authMode": "either",
+      "states": [
+        {
+          "id": "screen.following.empty",
+          "title": "Empty",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/u/[handle]/following/page.tsx",
+            "src/components/ProfileFollowList.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "following.empty"
+        },
+        {
+          "id": "screen.following.populated",
+          "title": "Populated",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/u/[handle]/following/page.tsx",
+            "src/components/ProfileFollowList.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "following.populated"
+        }
+      ]
+    },
+    {
+      "id": "screen.reply",
+      "title": "Reply thread",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/app/u/[handle]/replies/[replyId]/page.tsx",
+        "src/components/ProfileThread.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "reply",
+      "kind": "page",
+      "routes": [
+        "/u/[handle]/replies/[replyId]",
+        "/@[handle]/replies/[replyId]"
+      ],
+      "authMode": "either",
+      "states": [
+        {
+          "id": "screen.reply.signed-out",
+          "title": "Signed out",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/u/[handle]/replies/[replyId]/page.tsx",
+            "src/components/ProfileThread.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "anonymous",
+          "setup": "reply.signed-out"
+        },
+        {
+          "id": "screen.reply.populated",
+          "title": "Populated",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/u/[handle]/replies/[replyId]/page.tsx",
+            "src/components/ProfileThread.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "reply.populated"
+        }
+      ]
+    },
+    {
+      "id": "screen.signin",
+      "title": "Sign in",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/app/signin/page.tsx",
+        "src/components/SignInPanel.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "signin",
+      "kind": "page",
+      "routes": [
+        "/signin"
+      ],
+      "authMode": "either",
+      "states": [
+        {
+          "id": "screen.signin.signed-out",
+          "title": "Signed out",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/signin/page.tsx",
+            "src/components/SignInPanel.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "anonymous",
+          "setup": "signin.signed-out"
+        },
+        {
+          "id": "screen.signin.error",
+          "title": "Error",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/signin/page.tsx",
+            "src/components/SignInPanel.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "signin.error"
+        }
+      ]
+    },
+    {
+      "id": "screen.welcome",
+      "title": "Welcome",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/app/welcome/page.tsx",
+        "src/components/WelcomeForm.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "welcome",
+      "kind": "page",
+      "routes": [
+        "/welcome"
+      ],
+      "authMode": "authenticated",
+      "states": [
+        {
+          "id": "screen.welcome.fresh-account",
+          "title": "Fresh account",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/welcome/page.tsx",
+            "src/components/WelcomeForm.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "authenticated",
+          "setup": "welcome.fresh-account"
+        },
+        {
+          "id": "screen.welcome.validation-error",
+          "title": "Validation error",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/welcome/page.tsx",
+            "src/components/WelcomeForm.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "authenticated",
+          "setup": "welcome.validation-error"
+        }
+      ]
+    },
+    {
+      "id": "screen.about",
+      "title": "About",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/app/about/page.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "about",
+      "kind": "page",
+      "routes": [
+        "/about"
+      ],
+      "authMode": "either",
+      "states": [
+        {
+          "id": "screen.about.default",
+          "title": "Default",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/about/page.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "about.default"
+        }
+      ]
+    },
+    {
+      "id": "screen.source-preview-opt-out",
+      "title": "Preview opt out",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/app/source-preview-opt-out/page.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "source-preview-opt-out",
+      "kind": "page",
+      "routes": [
+        "/source-preview-opt-out"
+      ],
+      "authMode": "either",
+      "states": [
+        {
+          "id": "screen.source-preview-opt-out.default",
+          "title": "Default",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/source-preview-opt-out/page.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "source-preview-opt-out.default"
+        }
+      ]
+    },
+    {
+      "id": "screen.notifications",
+      "title": "Notifications",
+      "lifecycle": "frozen",
+      "scopePolicy": "frozen",
+      "owningFiles": [
+        "src/app/notifications/page.tsx",
+        "src/components/NotificationsInbox.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "notifications",
+      "kind": "page",
+      "routes": [
+        "/notifications"
+      ],
+      "authMode": "either",
+      "states": [
+        {
+          "id": "screen.notifications.signed-out",
+          "title": "Signed out",
+          "lifecycle": "frozen",
+          "scopePolicy": "frozen",
+          "owningFiles": [
+            "src/app/notifications/page.tsx",
+            "src/components/NotificationsInbox.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "anonymous",
+          "setup": "notifications.signed-out"
+        },
+        {
+          "id": "screen.notifications.empty",
+          "title": "Empty",
+          "lifecycle": "frozen",
+          "scopePolicy": "frozen",
+          "owningFiles": [
+            "src/app/notifications/page.tsx",
+            "src/components/NotificationsInbox.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "notifications.empty"
+        },
+        {
+          "id": "screen.notifications.populated",
+          "title": "Populated",
+          "lifecycle": "frozen",
+          "scopePolicy": "frozen",
+          "owningFiles": [
+            "src/app/notifications/page.tsx",
+            "src/components/NotificationsInbox.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "notifications.populated"
+        }
+      ]
+    },
+    {
+      "id": "screen.messages",
+      "title": "Messages",
+      "lifecycle": "frozen",
+      "scopePolicy": "frozen",
+      "owningFiles": [
+        "src/app/messages/page.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "messages",
+      "kind": "page",
+      "routes": [
+        "/messages"
+      ],
+      "authMode": "either",
+      "states": [
+        {
+          "id": "screen.messages.default",
+          "title": "Default",
+          "lifecycle": "frozen",
+          "scopePolicy": "frozen",
+          "owningFiles": [
+            "src/app/messages/page.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "messages.default"
+        }
+      ]
+    },
+    {
+      "id": "screen.plus",
+      "title": "Plus",
+      "lifecycle": "frozen",
+      "scopePolicy": "frozen",
+      "owningFiles": [
+        "src/app/plus/page.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "plus",
+      "kind": "page",
+      "routes": [
+        "/plus"
+      ],
+      "authMode": "either",
+      "states": [
+        {
+          "id": "screen.plus.default",
+          "title": "Default",
+          "lifecycle": "frozen",
+          "scopePolicy": "frozen",
+          "owningFiles": [
+            "src/app/plus/page.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "plus.default"
+        }
+      ]
+    },
+    {
+      "id": "screen.social",
+      "title": "Legacy social redirect",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/app/social/page.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "social",
+      "kind": "redirect",
+      "routes": [
+        "/social"
+      ],
+      "authMode": "either",
+      "states": [
+        {
+          "id": "screen.social.redirect",
+          "title": "Redirect",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/social/page.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "social.redirect"
+        }
+      ]
+    },
+    {
+      "id": "screen.product",
+      "title": "Legacy product redirect",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/app/product/page.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "product",
+      "kind": "redirect",
+      "routes": [
+        "/product"
+      ],
+      "authMode": "either",
+      "states": [
+        {
+          "id": "screen.product.redirect",
+          "title": "Redirect",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/product/page.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "product.redirect"
+        }
+      ]
+    },
+    {
+      "id": "screen.shell",
+      "title": "Global shell",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/AppShell.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "shell",
+      "kind": "overlay",
+      "routes": [
+        "/"
+      ],
+      "authMode": "either",
+      "states": [
+        {
+          "id": "screen.shell.signed-out",
+          "title": "Signed out",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/components/AppShell.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "anonymous",
+          "setup": "shell.signed-out"
+        },
+        {
+          "id": "screen.shell.signed-in-owner",
+          "title": "Signed in owner",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/components/AppShell.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "authenticated",
+          "setup": "shell.signed-in-owner"
+        }
+      ]
+    },
+    {
+      "id": "screen.settings",
+      "title": "Settings",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/SettingsPanel.tsx",
+        "src/components/settings/AdvancedPanel.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "settings",
+      "kind": "overlay",
+      "routes": [
+        "/"
+      ],
+      "authMode": "either",
+      "states": [
+        {
+          "id": "screen.settings.appearance",
+          "title": "Appearance",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/components/SettingsMenu.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "settings.appearance"
+        },
+        {
+          "id": "screen.settings.sources",
+          "title": "Sources",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/components/SettingsMenu.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "settings.sources"
+        },
+        {
+          "id": "screen.settings.ranking",
+          "title": "Ranking",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/components/SettingsMenu.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "settings.ranking"
+        }
+      ]
+    },
+    {
+      "id": "screen.command-palette",
+      "title": "Command search",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/HeaderSearch.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "command-palette",
+      "kind": "overlay",
+      "routes": [
+        "/"
+      ],
+      "authMode": "either",
+      "states": [
+        {
+          "id": "screen.command-palette.open",
+          "title": "Open",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/components/HeaderSearch.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "command-palette.open"
+        },
+        {
+          "id": "screen.command-palette.query-active",
+          "title": "Query active",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/components/HeaderSearch.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "command-palette.query-active"
+        }
+      ]
+    },
+    {
+      "id": "screen.share-sheet",
+      "title": "Share sheet",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/ShareSheet.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "share-sheet",
+      "kind": "overlay",
+      "routes": [
+        "/"
+      ],
+      "authMode": "either",
+      "states": [
+        {
+          "id": "screen.share-sheet.open",
+          "title": "Open",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/components/ShareSheet.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "share-sheet.open"
+        },
+        {
+          "id": "screen.share-sheet.saved",
+          "title": "Saved",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/components/ShareSheet.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "share-sheet.saved"
+        },
+        {
+          "id": "screen.share-sheet.validation-error",
+          "title": "Validation error",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/components/ShareSheet.tsx"
+          ],
+          "beadsIds": [],
+          "authMode": "either",
+          "setup": "share-sheet.validation-error"
+        }
+      ]
+    }
+  ],
+  "workflows": [
+    {
+      "id": "workflow.first-visit-to-archive",
+      "title": "First visit → sources or skip → read → save → Archive",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/app/archive/page.tsx",
+        "src/app/page.tsx",
+        "src/app/sources/page.tsx",
+        "src/components/ArchiveApp.tsx",
+        "src/components/DiscoverSourcesApp.tsx",
+        "src/components/NewsApp.tsx"
+      ],
+      "beadsIds": [],
+      "screenIds": [
+        "screen.reader",
+        "screen.sources",
+        "screen.archive",
+        "screen.share-sheet"
+      ],
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "execution": "flagship",
+      "steps": [
+        {
+          "id": "step-1-first-visit",
+          "title": "Visit / with clean storage",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/page.tsx",
+            "src/components/NewsApp.tsx"
+          ],
+          "beadsIds": [],
+          "screenId": "screen.reader",
+          "stateId": "screen.reader.first-visit-empty",
+          "action": "Visit / with clean storage",
+          "assertions": [
+            "Reader navigation is visible",
+            "No account is required"
+          ]
+        },
+        {
+          "id": "step-2-sources-choice",
+          "title": "Choose sources or continue with defaults",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/sources/page.tsx",
+            "src/components/DiscoverSourcesApp.tsx"
+          ],
+          "beadsIds": [],
+          "screenId": "screen.sources",
+          "stateId": "screen.sources.catalog",
+          "action": "Choose sources or continue with defaults",
+          "assertions": [
+            "Selected source state is visible",
+            "Reader remains reachable"
+          ]
+        },
+        {
+          "id": "step-3-read-session",
+          "title": "Return to Reader and switch view",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/page.tsx",
+            "src/components/NewsApp.tsx"
+          ],
+          "beadsIds": [],
+          "screenId": "screen.reader",
+          "stateId": "screen.reader.populated-grid",
+          "action": "Return to Reader and switch view",
+          "assertions": [
+            "Story rows have titles and original links",
+            "View selection changes visibly"
+          ]
+        },
+        {
+          "id": "step-4-save-story",
+          "title": "Save a loaded story",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/components/ShareSheet.tsx"
+          ],
+          "beadsIds": [],
+          "screenId": "screen.share-sheet",
+          "stateId": "screen.share-sheet.saved",
+          "action": "Save a loaded story",
+          "assertions": [
+            "Visible saved confirmation appears"
+          ]
+        },
+        {
+          "id": "step-5-verify-in-archive",
+          "title": "Open Archive after verifying its initial empty state",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": [
+            "src/app/archive/page.tsx",
+            "src/components/ArchiveApp.tsx"
+          ],
+          "beadsIds": [],
+          "screenId": "screen.archive",
+          "stateId": "screen.archive.populated",
+          "action": "Open Archive after verifying its initial empty state",
+          "assertions": [
+            "Saved canonical story appears",
+            "Archive changed from empty to populated"
+          ]
+        }
+      ],
+      "references": [
+        "docs/ux/user-flow-research-and-test-plan.md"
+      ]
+    },
+    {
+      "id": "workflow.source-setup-and-opml",
+      "title": "Source discovery, filters, custom feeds and OPML",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/app/page.tsx",
+        "src/app/sources/page.tsx",
+        "src/components/DiscoverSourcesApp.tsx",
+        "src/components/NewsApp.tsx",
+        "src/components/SettingsMenu.tsx"
+      ],
+      "beadsIds": [],
+      "screenIds": [
+        "screen.sources",
+        "screen.reader",
+        "screen.settings"
+      ],
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "execution": "cataloged",
+      "steps": [],
+      "references": [
+        "docs/ux/user-flow-research-and-test-plan.md"
+      ]
+    },
+    {
+      "id": "workflow.archive-organize-export-recover",
+      "title": "Archive notes, collections, export and recovery",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/app/archive/page.tsx",
+        "src/components/ArchiveApp.tsx",
+        "src/components/ShareSheet.tsx"
+      ],
+      "beadsIds": [],
+      "screenIds": [
+        "screen.archive",
+        "screen.share-sheet"
+      ],
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "execution": "cataloged",
+      "steps": [],
+      "references": [
+        "docs/ux/user-flow-research-and-test-plan.md"
+      ]
+    },
+    {
+      "id": "workflow.collection-publish-and-follow",
+      "title": "Publish a collection and follow its RSS",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/app/archive/page.tsx",
+        "src/app/c/[slug]/page.tsx",
+        "src/app/c/page.tsx",
+        "src/app/page.tsx",
+        "src/components/ArchiveApp.tsx",
+        "src/components/NewsApp.tsx",
+        "src/components/PublicCollectionList.tsx"
+      ],
+      "beadsIds": [],
+      "screenIds": [
+        "screen.archive",
+        "screen.collection",
+        "screen.collections",
+        "screen.reader"
+      ],
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "execution": "cataloged",
+      "steps": [],
+      "references": [
+        "docs/ux/user-flow-research-and-test-plan.md"
+      ]
+    },
+    {
+      "id": "workflow.optional-account-signin",
+      "title": "Local use → optional sign in → sync",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/app/archive/page.tsx",
+        "src/app/signin/page.tsx",
+        "src/app/welcome/page.tsx",
+        "src/components/AppShell.tsx",
+        "src/components/ArchiveApp.tsx",
+        "src/components/SignInPanel.tsx",
+        "src/components/WelcomeForm.tsx"
+      ],
+      "beadsIds": [],
+      "screenIds": [
+        "screen.signin",
+        "screen.welcome",
+        "screen.archive",
+        "screen.shell"
+      ],
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "execution": "cataloged",
+      "steps": [],
+      "references": [
+        "docs/ux/user-flow-research-and-test-plan.md"
+      ]
+    }
+  ],
+  "features": [
+    {
+      "id": "feature.reader.views",
+      "title": "Read in Grid, Top, Focus and Ranked",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/NewsApp.tsx",
+        "src/components/ReaderToolbar.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "reader",
+      "screenIds": [
+        "screen.reader",
+        "screen.share-sheet"
+      ],
+      "workflowIds": [
+        "workflow.first-visit-to-archive",
+        "workflow.source-setup-and-opml",
+        "workflow.archive-organize-export-recover",
+        "workflow.collection-publish-and-follow"
+      ],
+      "acceptanceCriteria": [
+        "View selection is visible and preserves shared story actions"
+      ],
+      "e2eSpecs": [
+        "e2e/first-run.spec.ts",
+        "e2e/preview.spec.ts"
+      ],
+      "unitTests": [],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.reader.ranking",
+      "title": "Inspectable ranking rules",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/settings/RankingControls.tsx",
+        "src/lib/feeds/ranking.ts"
+      ],
+      "beadsIds": [],
+      "surface": "reader",
+      "screenIds": [
+        "screen.reader",
+        "screen.share-sheet"
+      ],
+      "workflowIds": [
+        "workflow.first-visit-to-archive",
+        "workflow.source-setup-and-opml",
+        "workflow.archive-organize-export-recover",
+        "workflow.collection-publish-and-follow"
+      ],
+      "acceptanceCriteria": [
+        "Ranked stories explain user-authored ranking inputs"
+      ],
+      "e2eSpecs": [
+        "e2e/first-run.spec.ts",
+        "e2e/preview.spec.ts"
+      ],
+      "unitTests": [
+        "src/lib/feeds/ranking.test.mjs"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.reader.search",
+      "title": "Reader search and filters",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/HeaderSearch.tsx",
+        "src/lib/feeds/search.ts"
+      ],
+      "beadsIds": [],
+      "surface": "reader",
+      "screenIds": [
+        "screen.reader",
+        "screen.share-sheet"
+      ],
+      "workflowIds": [
+        "workflow.first-visit-to-archive",
+        "workflow.source-setup-and-opml",
+        "workflow.archive-organize-export-recover",
+        "workflow.collection-publish-and-follow"
+      ],
+      "acceptanceCriteria": [
+        "Query and filters narrow a finite story session"
+      ],
+      "e2eSpecs": [
+        "e2e/first-run.spec.ts",
+        "e2e/preview.spec.ts"
+      ],
+      "unitTests": [],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.reader.failure-recovery",
+      "title": "Per-source failure recovery",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/ReaderFeedback.tsx",
+        "src/lib/feeds/feedQuery.ts"
+      ],
+      "beadsIds": [],
+      "surface": "reader",
+      "screenIds": [
+        "screen.reader",
+        "screen.share-sheet"
+      ],
+      "workflowIds": [
+        "workflow.first-visit-to-archive",
+        "workflow.source-setup-and-opml",
+        "workflow.archive-organize-export-recover",
+        "workflow.collection-publish-and-follow"
+      ],
+      "acceptanceCriteria": [
+        "Failed sources offer retry while working sources remain visible"
+      ],
+      "e2eSpecs": [
+        "e2e/first-run.spec.ts",
+        "e2e/preview.spec.ts"
+      ],
+      "unitTests": [
+        "src/lib/feeds/feedQuery.test.mjs"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.reader.preview",
+      "title": "Publisher-respecting article preview",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/ArticlePreview.tsx",
+        "src/lib/feeds/sourcePreview.ts"
+      ],
+      "beadsIds": [],
+      "surface": "reader",
+      "screenIds": [
+        "screen.reader",
+        "screen.share-sheet"
+      ],
+      "workflowIds": [
+        "workflow.first-visit-to-archive",
+        "workflow.source-setup-and-opml",
+        "workflow.archive-organize-export-recover",
+        "workflow.collection-publish-and-follow"
+      ],
+      "acceptanceCriteria": [
+        "Original link remains available with explicit fallback state"
+      ],
+      "e2eSpecs": [
+        "e2e/first-run.spec.ts",
+        "e2e/preview.spec.ts"
+      ],
+      "unitTests": [
+        "src/lib/feeds/sourcePreview.test.mjs"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.reader.save",
+      "title": "Save a story",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/ShareSheet.tsx",
+        "src/lib/archive/archiveDomain.ts"
+      ],
+      "beadsIds": [],
+      "surface": "reader",
+      "screenIds": [
+        "screen.reader",
+        "screen.share-sheet"
+      ],
+      "workflowIds": [
+        "workflow.first-visit-to-archive",
+        "workflow.source-setup-and-opml",
+        "workflow.archive-organize-export-recover",
+        "workflow.collection-publish-and-follow"
+      ],
+      "acceptanceCriteria": [
+        "Saving produces visible confirmation and an Archive item"
+      ],
+      "e2eSpecs": [
+        "e2e/first-run.spec.ts",
+        "e2e/preview.spec.ts"
+      ],
+      "unitTests": [
+        "src/lib/archive/archiveDomain.test.mjs"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.reader.first-run",
+      "title": "Local-first first visit",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/FirstRunSetup.tsx",
+        "src/components/ReaderIntro.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "reader",
+      "screenIds": [
+        "screen.reader",
+        "screen.share-sheet"
+      ],
+      "workflowIds": [
+        "workflow.first-visit-to-archive",
+        "workflow.source-setup-and-opml",
+        "workflow.archive-organize-export-recover",
+        "workflow.collection-publish-and-follow"
+      ],
+      "acceptanceCriteria": [
+        "Reading works without an account"
+      ],
+      "e2eSpecs": [
+        "e2e/first-run.spec.ts",
+        "e2e/preview.spec.ts"
+      ],
+      "unitTests": [
+        "src/components/firstRunSetup.test.tsx",
+        "src/components/readerIntro.test.tsx"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.sources.catalog",
+      "title": "Browse and select sources",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/DiscoverSourcesApp.tsx",
+        "src/lib/feeds/sources.ts"
+      ],
+      "beadsIds": [],
+      "surface": "sources",
+      "screenIds": [
+        "screen.sources",
+        "screen.settings"
+      ],
+      "workflowIds": [
+        "workflow.first-visit-to-archive",
+        "workflow.source-setup-and-opml"
+      ],
+      "acceptanceCriteria": [
+        "Source selection persists into Reader"
+      ],
+      "e2eSpecs": [
+        "e2e/settings.spec.ts"
+      ],
+      "unitTests": [
+        "src/lib/feeds/sources.test.mjs"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.sources.filters",
+      "title": "Compose directory filters",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/SourceDetail.tsx",
+        "src/components/SourceGrid.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "sources",
+      "screenIds": [
+        "screen.sources",
+        "screen.settings"
+      ],
+      "workflowIds": [
+        "workflow.first-visit-to-archive",
+        "workflow.source-setup-and-opml"
+      ],
+      "acceptanceCriteria": [
+        "Query and advanced filters compose and reset visibly"
+      ],
+      "e2eSpecs": [
+        "e2e/settings.spec.ts"
+      ],
+      "unitTests": [],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.sources.custom-feed",
+      "title": "Add a custom feed",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/AddSourceForm.tsx",
+        "src/lib/feeds/feedDiscovery.ts"
+      ],
+      "beadsIds": [],
+      "surface": "sources",
+      "screenIds": [
+        "screen.sources",
+        "screen.settings"
+      ],
+      "workflowIds": [
+        "workflow.first-visit-to-archive",
+        "workflow.source-setup-and-opml"
+      ],
+      "acceptanceCriteria": [
+        "Valid RSS URLs can be added and invalid URLs show errors"
+      ],
+      "e2eSpecs": [
+        "e2e/settings.spec.ts"
+      ],
+      "unitTests": [
+        "src/components/addSourceForm.test.tsx",
+        "src/lib/feeds/feedDiscovery.test.mjs"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.sources.ratings",
+      "title": "Private source ratings",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/StarRating.tsx",
+        "src/lib/feeds/sourceRatings.ts"
+      ],
+      "beadsIds": [],
+      "surface": "sources",
+      "screenIds": [
+        "screen.sources",
+        "screen.settings"
+      ],
+      "workflowIds": [
+        "workflow.first-visit-to-archive",
+        "workflow.source-setup-and-opml"
+      ],
+      "acceptanceCriteria": [
+        "Personal ratings stay distinct from featured ordering"
+      ],
+      "e2eSpecs": [
+        "e2e/settings.spec.ts"
+      ],
+      "unitTests": [
+        "src/lib/feeds/sourceRatings.test.mjs"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.sources.opml",
+      "title": "OPML import and export",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/OpmlControls.tsx",
+        "src/lib/feeds/opml.ts"
+      ],
+      "beadsIds": [],
+      "surface": "sources",
+      "screenIds": [
+        "screen.sources",
+        "screen.settings"
+      ],
+      "workflowIds": [
+        "workflow.first-visit-to-archive",
+        "workflow.source-setup-and-opml"
+      ],
+      "acceptanceCriteria": [
+        "Source subscriptions round trip through OPML"
+      ],
+      "e2eSpecs": [
+        "e2e/settings.spec.ts"
+      ],
+      "unitTests": [
+        "src/components/opmlControls.test.tsx",
+        "src/lib/feeds/opml.test.mjs"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.sources.ordering",
+      "title": "Source visibility and order",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/SettingsPanel.tsx",
+        "src/components/usePreferencesProvider.ts"
+      ],
+      "beadsIds": [],
+      "surface": "sources",
+      "screenIds": [
+        "screen.sources",
+        "screen.settings"
+      ],
+      "workflowIds": [
+        "workflow.first-visit-to-archive",
+        "workflow.source-setup-and-opml"
+      ],
+      "acceptanceCriteria": [
+        "Hidden and reordered sources persist across reloads"
+      ],
+      "e2eSpecs": [
+        "e2e/settings.spec.ts"
+      ],
+      "unitTests": [],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.archive.retrieve",
+      "title": "Search saved items",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/ArchiveApp.tsx",
+        "src/components/useArchiveFilters.ts"
+      ],
+      "beadsIds": [],
+      "surface": "archive",
+      "screenIds": [
+        "screen.archive"
+      ],
+      "workflowIds": [
+        "workflow.first-visit-to-archive",
+        "workflow.archive-organize-export-recover",
+        "workflow.collection-publish-and-follow",
+        "workflow.optional-account-signin"
+      ],
+      "acceptanceCriteria": [
+        "Saved items can be found by query and filters"
+      ],
+      "e2eSpecs": [
+        "e2e/archive.spec.ts"
+      ],
+      "unitTests": [
+        "src/components/archiveApp.test.tsx"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.archive.notes",
+      "title": "Annotate saved items",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/ArchiveList.tsx",
+        "src/lib/archive/archiveDomain.ts"
+      ],
+      "beadsIds": [],
+      "surface": "archive",
+      "screenIds": [
+        "screen.archive"
+      ],
+      "workflowIds": [
+        "workflow.first-visit-to-archive",
+        "workflow.archive-organize-export-recover",
+        "workflow.collection-publish-and-follow",
+        "workflow.optional-account-signin"
+      ],
+      "acceptanceCriteria": [
+        "Notes and tags persist on saved items"
+      ],
+      "e2eSpecs": [
+        "e2e/archive.spec.ts"
+      ],
+      "unitTests": [
+        "src/lib/archive/archiveDomain.test.mjs"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.archive.reading-state",
+      "title": "Reading state and stars",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/ArchiveList.tsx",
+        "src/lib/archive/archiveDomain.ts"
+      ],
+      "beadsIds": [],
+      "surface": "archive",
+      "screenIds": [
+        "screen.archive"
+      ],
+      "workflowIds": [
+        "workflow.first-visit-to-archive",
+        "workflow.archive-organize-export-recover",
+        "workflow.collection-publish-and-follow",
+        "workflow.optional-account-signin"
+      ],
+      "acceptanceCriteria": [
+        "Read and starred state remain visible after reload"
+      ],
+      "e2eSpecs": [
+        "e2e/archive.spec.ts"
+      ],
+      "unitTests": [
+        "src/lib/archive/archiveDomain.test.mjs"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.archive.collections",
+      "title": "Organize collections",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/ArchiveSidebar.tsx",
+        "src/lib/archive/archiveDomain.ts"
+      ],
+      "beadsIds": [],
+      "surface": "archive",
+      "screenIds": [
+        "screen.archive"
+      ],
+      "workflowIds": [
+        "workflow.first-visit-to-archive",
+        "workflow.archive-organize-export-recover",
+        "workflow.collection-publish-and-follow",
+        "workflow.optional-account-signin"
+      ],
+      "acceptanceCriteria": [
+        "Items can be organized into named collections"
+      ],
+      "e2eSpecs": [
+        "e2e/archive.spec.ts"
+      ],
+      "unitTests": [
+        "src/lib/archive/archiveDomain.test.mjs"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.archive.export",
+      "title": "Markdown and CSV export",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/ArchiveApp.tsx",
+        "src/lib/archive/archiveExport.ts"
+      ],
+      "beadsIds": [],
+      "surface": "archive",
+      "screenIds": [
+        "screen.archive"
+      ],
+      "workflowIds": [
+        "workflow.first-visit-to-archive",
+        "workflow.archive-organize-export-recover",
+        "workflow.collection-publish-and-follow",
+        "workflow.optional-account-signin"
+      ],
+      "acceptanceCriteria": [
+        "Export scope and format are explicit and portable"
+      ],
+      "e2eSpecs": [
+        "e2e/archive.spec.ts"
+      ],
+      "unitTests": [
+        "src/components/archiveApp.test.tsx",
+        "src/lib/archive/archiveExport.test.mjs"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.archive.sync",
+      "title": "Optional archive sync",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/lib/archive/archiveSync.ts",
+        "src/lib/archive/syncedArchiveRepository.ts"
+      ],
+      "beadsIds": [],
+      "surface": "archive",
+      "screenIds": [
+        "screen.archive"
+      ],
+      "workflowIds": [
+        "workflow.first-visit-to-archive",
+        "workflow.archive-organize-export-recover",
+        "workflow.collection-publish-and-follow",
+        "workflow.optional-account-signin"
+      ],
+      "acceptanceCriteria": [
+        "Anonymous use stays local and signed-in operations sync durably"
+      ],
+      "e2eSpecs": [
+        "e2e/archive.spec.ts"
+      ],
+      "unitTests": [
+        "src/lib/archive/archiveSync.test.mjs",
+        "src/lib/archive/syncedArchiveRepository.test.mjs"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.archive.recovery",
+      "title": "Sync recovery",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/useArchiveRecovery.ts",
+        "src/lib/archive/archiveRecovery.ts"
+      ],
+      "beadsIds": [],
+      "surface": "archive",
+      "screenIds": [
+        "screen.archive"
+      ],
+      "workflowIds": [
+        "workflow.first-visit-to-archive",
+        "workflow.archive-organize-export-recover",
+        "workflow.collection-publish-and-follow",
+        "workflow.optional-account-signin"
+      ],
+      "acceptanceCriteria": [
+        "Failed sync preserves local work and offers recovery"
+      ],
+      "e2eSpecs": [
+        "e2e/archive.spec.ts"
+      ],
+      "unitTests": [
+        "src/lib/archive/archiveRecovery.test.mjs"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.archive.paste-links",
+      "title": "Save pasted links",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/PasteLinksDialog.tsx",
+        "src/lib/archive/pasteLinks.ts"
+      ],
+      "beadsIds": [],
+      "surface": "archive",
+      "screenIds": [
+        "screen.archive"
+      ],
+      "workflowIds": [
+        "workflow.first-visit-to-archive",
+        "workflow.archive-organize-export-recover",
+        "workflow.collection-publish-and-follow",
+        "workflow.optional-account-signin"
+      ],
+      "acceptanceCriteria": [
+        "Canonical pasted links create retrievable archive items"
+      ],
+      "e2eSpecs": [
+        "e2e/archive.spec.ts"
+      ],
+      "unitTests": [
+        "src/components/pasteLinks.test.tsx",
+        "src/lib/archive/pasteLinks.test.mjs"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.collections.publish",
+      "title": "Publish collection",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/ArchivePublishPanel.tsx",
+        "src/lib/publications/collectionPublication.ts"
+      ],
+      "beadsIds": [],
+      "surface": "collections",
+      "screenIds": [
+        "screen.collections",
+        "screen.collection",
+        "screen.archive"
+      ],
+      "workflowIds": [
+        "workflow.first-visit-to-archive",
+        "workflow.archive-organize-export-recover",
+        "workflow.collection-publish-and-follow",
+        "workflow.optional-account-signin"
+      ],
+      "acceptanceCriteria": [
+        "Visibility and source attribution remain explicit"
+      ],
+      "e2eSpecs": [
+        "e2e/publish.spec.ts",
+        "e2e/collection-reader.spec.ts",
+        "e2e/follow-collection-reader.spec.ts"
+      ],
+      "unitTests": [
+        "src/lib/publications/collectionPublication.test.mjs"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.collections.rss",
+      "title": "Collection RSS",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/PublicCollectionList.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "collections",
+      "screenIds": [
+        "screen.collections",
+        "screen.collection",
+        "screen.archive"
+      ],
+      "workflowIds": [
+        "workflow.first-visit-to-archive",
+        "workflow.archive-organize-export-recover",
+        "workflow.collection-publish-and-follow",
+        "workflow.optional-account-signin"
+      ],
+      "acceptanceCriteria": [
+        "Published collection exposes portable RSS"
+      ],
+      "e2eSpecs": [
+        "e2e/publish.spec.ts",
+        "e2e/collection-reader.spec.ts",
+        "e2e/follow-collection-reader.spec.ts"
+      ],
+      "unitTests": [],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.collections.follow",
+      "title": "Follow a collection",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/FollowButton.tsx",
+        "src/lib/feeds/followedFeed.ts"
+      ],
+      "beadsIds": [],
+      "surface": "collections",
+      "screenIds": [
+        "screen.collections",
+        "screen.collection",
+        "screen.archive"
+      ],
+      "workflowIds": [
+        "workflow.first-visit-to-archive",
+        "workflow.archive-organize-export-recover",
+        "workflow.collection-publish-and-follow",
+        "workflow.optional-account-signin"
+      ],
+      "acceptanceCriteria": [
+        "Followed collection stories appear in Reader"
+      ],
+      "e2eSpecs": [
+        "e2e/publish.spec.ts",
+        "e2e/collection-reader.spec.ts",
+        "e2e/follow-collection-reader.spec.ts"
+      ],
+      "unitTests": [
+        "src/lib/feeds/followedFeed.test.mjs"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.profiles.public-profile",
+      "title": "Public profile",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/ProfileView.tsx",
+        "src/lib/profiles/publicProfile.ts"
+      ],
+      "beadsIds": [],
+      "surface": "profiles",
+      "screenIds": [
+        "screen.profile",
+        "screen.followers",
+        "screen.following"
+      ],
+      "workflowIds": [],
+      "acceptanceCriteria": [
+        "Public identity and visible collections render without sign in"
+      ],
+      "e2eSpecs": [
+        "e2e/profile.spec.ts"
+      ],
+      "unitTests": [
+        "src/lib/profiles/publicProfile.test.mjs"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.profiles.edit",
+      "title": "Edit own profile",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/ProfileEditor.tsx",
+        "src/components/ProfileGate.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "profiles",
+      "screenIds": [
+        "screen.profile",
+        "screen.followers",
+        "screen.following"
+      ],
+      "workflowIds": [],
+      "acceptanceCriteria": [
+        "Only the owner sees editing controls"
+      ],
+      "e2eSpecs": [
+        "e2e/profile.spec.ts"
+      ],
+      "unitTests": [
+        "src/components/profileEditor.test.tsx"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.profiles.follow-graph",
+      "title": "Followers and following",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/ProfileFollowButton.tsx",
+        "src/components/ProfileFollowList.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "profiles",
+      "screenIds": [
+        "screen.profile",
+        "screen.followers",
+        "screen.following"
+      ],
+      "workflowIds": [],
+      "acceptanceCriteria": [
+        "Follow state and paged lists agree"
+      ],
+      "e2eSpecs": [
+        "e2e/profile.spec.ts"
+      ],
+      "unitTests": [],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.profiles.visibility",
+      "title": "Profile visibility",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/ProfileEditor.tsx",
+        "src/components/VisibilitySelect.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "profiles",
+      "screenIds": [
+        "screen.profile",
+        "screen.followers",
+        "screen.following"
+      ],
+      "workflowIds": [],
+      "acceptanceCriteria": [
+        "Visibility choices explain the audience"
+      ],
+      "e2eSpecs": [
+        "e2e/profile.spec.ts"
+      ],
+      "unitTests": [
+        "src/components/profileEditor.test.tsx"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.discover.browse",
+      "title": "Discover sourced links",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/DiscoverViewTabs.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "discover",
+      "screenIds": [
+        "screen.discover"
+      ],
+      "workflowIds": [],
+      "acceptanceCriteria": [
+        "Shared content retains canonical attribution"
+      ],
+      "e2eSpecs": [
+        "e2e/public.spec.ts"
+      ],
+      "unitTests": [],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.discover.sharing",
+      "title": "Share sourced context",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/PostPublishPanel.tsx",
+        "src/components/ShareSheet.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "discover",
+      "screenIds": [
+        "screen.discover"
+      ],
+      "workflowIds": [],
+      "acceptanceCriteria": [
+        "Publication keeps excerpt attached to its original URL"
+      ],
+      "e2eSpecs": [
+        "e2e/public.spec.ts"
+      ],
+      "unitTests": [],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.destinations.notion",
+      "title": "Notion delivery",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/lib/destinations/destinationsApi.ts",
+        "src/lib/destinations/notionAdapter.server.ts"
+      ],
+      "beadsIds": [],
+      "surface": "destinations",
+      "screenIds": [
+        "screen.settings",
+        "screen.share-sheet"
+      ],
+      "workflowIds": [
+        "workflow.source-setup-and-opml",
+        "workflow.archive-organize-export-recover"
+      ],
+      "acceptanceCriteria": [
+        "Configured delivery reports success or actionable errors"
+      ],
+      "e2eSpecs": [
+        "e2e/destinations.spec.ts"
+      ],
+      "unitTests": [
+        "src/lib/destinations/destinationsApi.test.mjs",
+        "src/lib/destinations/notionAdapter.test.mjs"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.destinations.obsidian",
+      "title": "Obsidian delivery",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/lib/destinations/destinationsApi.ts",
+        "src/lib/destinations/obsidianGitAdapter.server.ts"
+      ],
+      "beadsIds": [],
+      "surface": "destinations",
+      "screenIds": [
+        "screen.settings",
+        "screen.share-sheet"
+      ],
+      "workflowIds": [
+        "workflow.source-setup-and-opml",
+        "workflow.archive-organize-export-recover"
+      ],
+      "acceptanceCriteria": [
+        "Saved items deliver to the configured repository"
+      ],
+      "e2eSpecs": [
+        "e2e/destinations.spec.ts"
+      ],
+      "unitTests": [
+        "src/lib/destinations/destinationsApi.test.mjs",
+        "src/lib/destinations/obsidianGitAdapter.test.mjs"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.destinations.retry",
+      "title": "Delivery retry and status",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/lib/destinations/destinationDelivery.ts",
+        "src/lib/destinations/destinationWorker.server.ts"
+      ],
+      "beadsIds": [],
+      "surface": "destinations",
+      "screenIds": [
+        "screen.settings",
+        "screen.share-sheet"
+      ],
+      "workflowIds": [
+        "workflow.source-setup-and-opml",
+        "workflow.archive-organize-export-recover"
+      ],
+      "acceptanceCriteria": [
+        "Delivery failures can retry without losing content"
+      ],
+      "e2eSpecs": [
+        "e2e/destinations.spec.ts"
+      ],
+      "unitTests": [
+        "src/lib/destinations/destinationDelivery.test.mjs",
+        "src/lib/destinations/destinationWorker.test.mjs"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.auth.signin",
+      "title": "Passwordless sign in",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/AuthProvider.tsx",
+        "src/components/SignInPanel.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "auth",
+      "screenIds": [
+        "screen.signin",
+        "screen.welcome",
+        "screen.shell"
+      ],
+      "workflowIds": [
+        "workflow.optional-account-signin"
+      ],
+      "acceptanceCriteria": [
+        "Sign in explains optional sync value and email state"
+      ],
+      "e2eSpecs": [
+        "e2e/auth.spec.ts"
+      ],
+      "unitTests": [],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.auth.welcome",
+      "title": "Account onboarding",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/WelcomeForm.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "auth",
+      "screenIds": [
+        "screen.signin",
+        "screen.welcome",
+        "screen.shell"
+      ],
+      "workflowIds": [
+        "workflow.optional-account-signin"
+      ],
+      "acceptanceCriteria": [
+        "New accounts validate and create a profile"
+      ],
+      "e2eSpecs": [
+        "e2e/auth.spec.ts"
+      ],
+      "unitTests": [],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.auth.account",
+      "title": "Sign out and delete account",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/AccountMenu.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "auth",
+      "screenIds": [
+        "screen.signin",
+        "screen.welcome",
+        "screen.shell"
+      ],
+      "workflowIds": [
+        "workflow.optional-account-signin"
+      ],
+      "acceptanceCriteria": [
+        "Account actions explain local and cloud effects"
+      ],
+      "e2eSpecs": [
+        "e2e/auth.spec.ts"
+      ],
+      "unitTests": [],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.observability.health",
+      "title": "Health endpoint",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/lib/healthCheck.ts"
+      ],
+      "beadsIds": [],
+      "surface": "observability",
+      "screenIds": [
+        "screen.shell"
+      ],
+      "workflowIds": [
+        "workflow.optional-account-signin"
+      ],
+      "acceptanceCriteria": [
+        "Health probe reports dependency availability"
+      ],
+      "e2eSpecs": [],
+      "unitTests": [
+        "src/lib/healthCheck.test.mjs"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.observability.logging",
+      "title": "Instrumented API boundaries",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/lib/serverLog.ts"
+      ],
+      "beadsIds": [],
+      "surface": "observability",
+      "screenIds": [
+        "screen.shell"
+      ],
+      "workflowIds": [
+        "workflow.optional-account-signin"
+      ],
+      "acceptanceCriteria": [
+        "API errors produce structured diagnostics"
+      ],
+      "e2eSpecs": [],
+      "unitTests": [
+        "src/lib/serverLog.test.mjs"
+      ],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.social-frozen.notifications",
+      "title": "Notifications",
+      "lifecycle": "frozen",
+      "scopePolicy": "frozen",
+      "owningFiles": [
+        "src/components/NotificationsInbox.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "social-frozen",
+      "screenIds": [
+        "screen.notifications"
+      ],
+      "workflowIds": [],
+      "acceptanceCriteria": [
+        "Frozen surface remains cataloged without automatic proposals"
+      ],
+      "e2eSpecs": [],
+      "unitTests": [],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.social-frozen.messages",
+      "title": "Messages",
+      "lifecycle": "frozen",
+      "scopePolicy": "frozen",
+      "owningFiles": [
+        "src/components/PrimaryNav.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "social-frozen",
+      "screenIds": [
+        "screen.messages"
+      ],
+      "workflowIds": [],
+      "acceptanceCriteria": [
+        "Frozen surface remains cataloged without automatic proposals"
+      ],
+      "e2eSpecs": [],
+      "unitTests": [],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    },
+    {
+      "id": "feature.social-frozen.plus",
+      "title": "Plus",
+      "lifecycle": "frozen",
+      "scopePolicy": "frozen",
+      "owningFiles": [
+        "src/components/PrimaryNav.tsx"
+      ],
+      "beadsIds": [],
+      "surface": "social-frozen",
+      "screenIds": [
+        "screen.plus"
+      ],
+      "workflowIds": [],
+      "acceptanceCriteria": [
+        "Frozen surface remains cataloged without automatic proposals"
+      ],
+      "e2eSpecs": [],
+      "unitTests": [],
+      "references": [
+        "docs/PRD.md",
+        "docs/ux/requirements-traceability.md"
+      ]
+    }
+  ],
+  "primitives": [
+    {
+      "id": "primitive.button",
+      "title": "Button",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/ui/Button.tsx"
+      ],
+      "beadsIds": [],
+      "semanticTokens": [
+        "--target-min",
+        "--focus-ring",
+        "--text-primary"
+      ],
+      "responsiveContracts": [
+        "No horizontal overflow at 375px",
+        "Primary targets are at least 44×44px",
+        "Controls wrap at 200% zoom"
+      ],
+      "accessibilityContracts": [
+        "Named control; Enter and Space activate; disabled state is explicit"
+      ]
+    },
+    {
+      "id": "primitive.dialog",
+      "title": "Dialog",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/ui/Dialog.tsx"
+      ],
+      "beadsIds": [],
+      "semanticTokens": [
+        "--surface-raised",
+        "--rule-panel",
+        "--focus-ring"
+      ],
+      "responsiveContracts": [
+        "No horizontal overflow at 375px",
+        "Primary targets are at least 44×44px",
+        "Controls wrap at 200% zoom"
+      ],
+      "accessibilityContracts": [
+        "Heading labels dialog; focus is trapped and restored; Escape closes"
+      ]
+    },
+    {
+      "id": "primitive.site-header",
+      "title": "Site header",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/SiteHeader.tsx"
+      ],
+      "beadsIds": [],
+      "semanticTokens": [
+        "--rule-strong",
+        "--text-primary"
+      ],
+      "responsiveContracts": [
+        "No horizontal overflow at 375px",
+        "Primary targets are at least 44×44px",
+        "Controls wrap at 200% zoom"
+      ],
+      "accessibilityContracts": [
+        "Navigation controls have accessible names and visible focus"
+      ]
+    },
+    {
+      "id": "primitive.story-row",
+      "title": "Story row",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/StoryFeed.tsx"
+      ],
+      "beadsIds": [],
+      "semanticTokens": [
+        "--text-link",
+        "--text-secondary",
+        "--rule-subtle"
+      ],
+      "responsiveContracts": [
+        "No horizontal overflow at 375px",
+        "Primary targets are at least 44×44px",
+        "Controls wrap at 200% zoom"
+      ],
+      "accessibilityContracts": [
+        "Title and source lead; original link and actions are keyboard reachable"
+      ]
+    },
+    {
+      "id": "primitive.source-controls",
+      "title": "Source controls",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/AddSourceForm.tsx"
+      ],
+      "beadsIds": [],
+      "semanticTokens": [
+        "--target-min",
+        "--text-danger",
+        "--focus-ring"
+      ],
+      "responsiveContracts": [
+        "No horizontal overflow at 375px",
+        "Primary targets are at least 44×44px",
+        "Controls wrap at 200% zoom"
+      ],
+      "accessibilityContracts": [
+        "Labeled input; inline validation preserves entered URL"
+      ]
+    },
+    {
+      "id": "primitive.settings",
+      "title": "Settings tabs and filters",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/SettingsMenu.tsx"
+      ],
+      "beadsIds": [],
+      "semanticTokens": [
+        "--surface-raised",
+        "--rule-panel"
+      ],
+      "responsiveContracts": [
+        "No horizontal overflow at 375px",
+        "Primary targets are at least 44×44px",
+        "Controls wrap at 200% zoom"
+      ],
+      "accessibilityContracts": [
+        "Selected tab is exposed programmatically; keyboard navigation works"
+      ]
+    },
+    {
+      "id": "primitive.empty-state",
+      "title": "Empty states",
+      "lifecycle": "live",
+      "scopePolicy": "keep",
+      "owningFiles": [
+        "src/components/ReaderFeedback.tsx"
+      ],
+      "beadsIds": [],
+      "semanticTokens": [
+        "--text-primary",
+        "--text-secondary"
+      ],
+      "responsiveContracts": [
+        "No horizontal overflow at 375px",
+        "Primary targets are at least 44×44px",
+        "Controls wrap at 200% zoom"
+      ],
+      "accessibilityContracts": [
+        "Empty state describes a useful next action"
+      ]
+    }
+  ]
+}

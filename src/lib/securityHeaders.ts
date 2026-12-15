@@ -51,7 +51,7 @@ export function securityHeaders(production: boolean, supabaseUrl = process.env.N
       "frame-ancestors 'none'",
       `img-src ${imgSrc}`,
       "object-src 'none'",
-      "script-src 'self' 'unsafe-inline'",
+      `script-src 'self' 'unsafe-inline'${production ? "" : " 'unsafe-eval'"}` ,
       "style-src 'self' 'unsafe-inline'",
       "worker-src 'self' blob:",
     ].join("; ") },

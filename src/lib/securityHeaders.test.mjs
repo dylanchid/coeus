@@ -23,5 +23,7 @@ test("security headers enforce a same-origin CSP while allowing the configured S
 test("HSTS is production-only and malformed Supabase config cannot invalidate CSP", () => {
   const headers = asMap(securityHeaders(false, "not a URL"));
   assert.equal(headers.has("strict-transport-security"), false);
+  assert.match(headers.get("content-security-policy"), /script-src[^;]*unsafe-eval/);
+  assert.doesNotMatch(asMap(securityHeaders(true)).get("content-security-policy"), /script-src[^;]*unsafe-eval/);
   assert.match(headers.get("content-security-policy"), /connect-src 'self' https:\/\/\*\.supabase\.co wss:\/\/\*\.supabase\.co/);
 });
