@@ -24,6 +24,7 @@ async function unfollowPublication(publicationId: string): Promise<void> {
 export function SourcesPanel({ prefs, onChange }: { prefs: UserPrefs; onChange: SettingsChange }) {
   const [sourceQuery, setSourceQuery] = useState("");
   const [unfollowBusy, setUnfollowBusy] = useState<string | null>(null);
+  const [unfollowError, setUnfollowError] = useState<string | null>(null);
   const { status } = useAuth();
   const signedIn = status === "ready" || status === "needs-profile";
   const hidden = new Set(prefs.hiddenSources);
@@ -71,12 +72,15 @@ export function SourcesPanel({ prefs, onChange }: { prefs: UserPrefs; onChange: 
     const slug = parseCollectionSourceId(source.id);
     if (!slug || unfollowBusy) return;
     setUnfollowBusy(source.id);
+    setUnfollowError(null);
     try {
       if (signedIn) {
         const publicationId = publicationIds.current.get(slug);
         if (publicationId) await unfollowPublication(publicationId);
       }
       onChange(removeFollowedCollectionFromPrefs(prefs, slug));
+    } catch (error) {
+      setUnfollowError(error instanceof Error ? error.message : "Could not unfollow collection.");
     } finally {
       setUnfollowBusy(null);
     }
@@ -91,6 +95,7 @@ export function SourcesPanel({ prefs, onChange }: { prefs: UserPrefs; onChange: 
     {collectionSources.length ? (
       <section className="settings-section">
         <h3>Collections you follow</h3>
+        {unfollowError ? <p role="alert" className="add-source-error">{unfollowError}</p> : null}
         <ul className="settings-sources settings-sources-collections">
           {collectionSources.map((source) => (
             <li key={source.id}>

@@ -13,6 +13,22 @@ export type { PrefsUpdate } from "./usePreferencesProvider";
 const PreferencesContext = createContext<PreferencesContextValue | null>(null);
 const ArchiveContext = createContext<ArchiveContextValue | null>(null);
 
+function InnerProviders({ children }: { children: React.ReactNode }) {
+  const preferences = usePreferencesProvider();
+  const archive = useArchiveProvider();
+  return (
+    <PreferencesContext.Provider value={preferences}>
+      <ArchiveContext.Provider value={archive}>
+        <ChromeProvider>
+          <FollowedCollectionsSync />
+          {children}
+          <ProfileGate />
+        </ChromeProvider>
+      </ArchiveContext.Provider>
+    </PreferencesContext.Provider>
+  );
+}
+
 /**
  * The root UI integration point for preferences and archive state. It is a
  * composition shell: the two workflows live in `usePreferencesProvider` and
@@ -27,19 +43,9 @@ export function AppProviders({
   /** Test seam: in-memory auth client passed through to AuthProvider. */
   authClient?: AuthClientLike;
 }) {
-  const preferences = usePreferencesProvider();
-  const archive = useArchiveProvider();
   return (
     <AuthProvider client={authClient}>
-      <PreferencesContext.Provider value={preferences}>
-        <ArchiveContext.Provider value={archive}>
-          <ChromeProvider>
-            <FollowedCollectionsSync />
-            {children}
-            <ProfileGate />
-          </ChromeProvider>
-        </ArchiveContext.Provider>
-      </PreferencesContext.Provider>
+      <InnerProviders>{children}</InnerProviders>
     </AuthProvider>
   );
 }

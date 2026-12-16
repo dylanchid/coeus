@@ -304,3 +304,33 @@ test("a queue persistence failure keeps the queued operations and pauses the syn
   assert.ok(repo.getSyncState().pending > 0);
   assert.ok(repo.exportQueue().queue.operations.length > 0);
 });
+
+test("setSyncEnabled(false) keeps load and save local-only until enabled", async () => {
+  let fetchCalls = 0;
+  let snapshot = createInitialSyncSnapshot(EMPTY_ARCHIVE);
+  const h = harness({
+    archiveFetch: () => {
+      fetchCalls += 1;
+      return Response.json({ archiveId: "a1", snapshot });
+    },
+    syncFetch: (options) => {
+      fetchCalls += 1;
+      const batch = JSON.parse(options.body);
+      const result = applyArchiveSyncBatch(snapshot, batch);
+      snapshot = result.snapshot;
+      return Response.json(result);
+    },
+  });
+  try {
+    h.repo.setSyncEnabled(false);
+    await h.repo.load();
+    await flush();
+    assert.equal(fetchCalls, 0);
+    assert.equal(h.repo.getSyncState().status, "local");
+
+    h.repo.setSyncEnabled(true);
+    await flush();
+    assert.ok(fetchCalls >= 1);
+    assert.equal(h.repo.getSyncState().status, "synced");
+  } finally { h.restore(); }
+});

@@ -104,6 +104,7 @@ export class SyncedArchiveRepository implements ArchiveRepository {
   /** Set on a permanent failure; auto-sync is suppressed until `retrySync()`. */
   private paused?: { status: "error" | "auth_required"; message: string };
   private recoveredCorruptQueue = false;
+  private syncEnabled = true;
 
   constructor(
     local = new LocalStorageArchiveRepository(),
@@ -173,6 +174,21 @@ export class SyncedArchiveRepository implements ArchiveRepository {
     return { queue: structuredClone(this.queue), corrupt: this.store?.getItem(CORRUPT_QUEUE_KEY) ?? null };
   }
 
+  /** Enable or disable background API sync (disabled while signed out so anonymous visits stay local-only). */
+  setSyncEnabled(enabled: boolean): void {
+    this.syncEnabled = enabled;
+    if (!enabled) {
+      this.clearRetryTimer();
+      if (this.status !== "error") {
+        this.status = "local";
+        this.message = undefined;
+        this.publishState();
+      }
+      return;
+    }
+    if (!this.paused) void this.synchronize();
+  }
+
   /** Clear a permanent-failure pause (e.g. after re-authenticating) and try again. */
   retrySync(): void {
     this.paused = undefined;
@@ -237,7 +253,7 @@ export class SyncedArchiveRepository implements ArchiveRepository {
   }
 
   private async synchronize(): Promise<void> {
-    if (this.paused) return; // permanent failure: wait for retrySync()
+    if (!this.syncEnabled || this.paused) return; // signed out or permanent failure: wait for auth/retrySync()
     if (this.running || (typeof navigator !== "undefined" && navigator.onLine === false)) {
       if (!this.running) { this.status = "offline"; this.message = "You are offline."; this.publishState(); }
       return;

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { configureArchiveRepository } from "@/lib/archive/archiveRepository";
 import { SyncedArchiveRepository, type ArchiveSyncState } from "@/lib/archive/syncedArchiveRepository";
 import { PersistenceQueue, type PersistenceState } from "@/lib/persistenceQueue";
+import { useAuth } from "./AuthProvider";
 import type { ArchiveData } from "@/lib/archive/archiveTypes";
 import type { ArchiveSyncSnapshot } from "@/lib/archive/archiveSync";
 
@@ -28,6 +29,8 @@ configureArchiveRepository(repository);
  * tracking via the `coeus:archive-sync` event, and the server-replace path.
  */
 export function useArchiveProvider(): ArchiveContextValue {
+  const { status: authStatus } = useAuth();
+  const syncEnabled = authStatus === "ready" || authStatus === "needs-profile";
   const [archive, setArchive] = useState<ArchiveData | null>(null);
   const [sync, setSync] = useState<ArchiveSyncState>(() => repository.getSyncState());
   const [persistence, setPersistence] = useState<PersistenceState>({ status: "idle" });
@@ -37,6 +40,11 @@ export function useArchiveProvider(): ArchiveContextValue {
     setPersistence,
     "Archive changes were not saved. Retry before leaving this page.",
   ));
+
+  useEffect(() => {
+    repository.setSyncEnabled(syncEnabled);
+    setSync(repository.getSyncState());
+  }, [syncEnabled]);
 
   useEffect(() => {
     let active = true;
