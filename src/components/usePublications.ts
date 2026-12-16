@@ -6,17 +6,21 @@ import type { CollectionPublication, PublicationVisibility } from "@/lib/publica
 type RequestJson = (url: string, init?: RequestInit) => Promise<Response>;
 
 /** Publication status and writes are independent from archive browsing state. */
-export function usePublications(requestJson: RequestJson, onNotice: (notice: string) => void) {
+export function usePublications(requestJson: RequestJson, onNotice: (notice: string) => void, signedIn = true) {
   const [publications, setPublications] = useState<CollectionPublication[]>([]);
   const [publishBusy, setPublishBusy] = useState(false);
   useEffect(() => {
+    if (!signedIn) {
+      setPublications([]);
+      return;
+    }
     let cancelled = false;
     void fetch("/api/collections", { credentials: "same-origin", cache: "no-store" })
       .then(async (response) => response.ok ? response.json() as Promise<{ publications: CollectionPublication[] }> : null)
       .then((body) => { if (!cancelled && body) setPublications(body.publications); })
       .catch(() => undefined);
     return () => { cancelled = true; };
-  }, []);
+  }, [signedIn]);
   const publishCollection = async (collectionLocalId: string, visibility: PublicationVisibility, curatorNote: string, attribution: string) => {
     setPublishBusy(true);
     try {
