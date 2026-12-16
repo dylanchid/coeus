@@ -11,6 +11,7 @@ import { AppShell } from "./AppShell";
 import { ArchiveSidebar } from "./ArchiveSidebar";
 import { ArchiveList } from "./ArchiveList";
 import { PasteLinksDialog } from "./PasteLinksDialog";
+import { ImportReadingLifeDialog } from "./ImportReadingLifeDialog";
 import { MobilePublishSheet } from "./MobilePublishSheet";
 import type { PublishedPost } from "./PostPublishPanel";
 import { useArchiveFilters } from "./useArchiveFilters";
@@ -31,6 +32,7 @@ export function ArchiveWorkspace() {
   const [shareNotice, setShareNotice] = useState("");
   const [accountBusy, setAccountBusy] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [mobilePublishOpen, setMobilePublishOpen] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
@@ -50,7 +52,8 @@ export function ArchiveWorkspace() {
     }
     return response;
   };
-  const { publications, publishBusy, publishCollection, unpublishCollection } = usePublications(requestJson, setShareNotice);
+  const signedIn = auth.status === "ready" || auth.status === "needs-profile";
+  const { publications, publishBusy, publishCollection, unpublishCollection } = usePublications(requestJson, setShareNotice, signedIn);
   const recovery = useArchiveRecovery({ requestJson, replaceArchiveFromServer, onNotice: setShareNotice });
 
   const filters = useArchiveFilters(data?.items ?? [], collectionId);
@@ -138,7 +141,7 @@ export function ArchiveWorkspace() {
 
   if (!data) return <p className="boot">Opening your archive…</p>;
   return <div className="archive-page"><section className="archive-overview" aria-labelledby="archive-title"><div className="archive-overview-copy"><p className="archive-eyebrow">{selectedCollection ? `${selectedCollection.kind} collection · ${selectedCollection.visibility}` : "Personal library"}</p><h1 id="archive-title">{selectedCollection?.name ?? "Everything worth returning to."}</h1>{selectedCollection?.description ? <p>{selectedCollection.description}</p> : null}</div></section>
-      <div className="archive-workspace"><ArchiveSidebar data={data} collectionId={collectionId} setCollectionId={setCollectionId} selectedCollection={selectedCollection} newCollection={newCollection} setNewCollection={setNewCollection} newCollectionVisibility={newCollectionVisibility} setNewCollectionVisibility={setNewCollectionVisibility} composerOpen={composerOpen} setComposerOpen={setComposerOpen} createCollection={createCollection} exportMarkdown={exportMarkdown} exportCsv={exportCsv} exportArchiveJson={exportArchiveJson} publication={currentPublication} publishBusy={publishBusy} publishCollection={(visibility, note, attribution) => void publishSelected(visibility, note, attribution)} unpublishCollection={() => void unpublishCollection(selectedCollection!.id)} onOpenMobilePublish={() => setMobilePublishOpen(true)} onPasteLinks={canPaste ? () => setPasteOpen(true) : undefined} sync={sync} retrySync={retrySync} revisions={recovery.revisions} contentSnapshots={recovery.contentSnapshots} recoveryBusy={recovery.recoveryBusy} refreshRecovery={recovery.refreshRecovery} restoreRevision={recovery.restoreRevision} auth={auth} accountBusy={accountBusy} signOut={signOut} deleteAccount={deleteAccount} onNotice={setShareNotice} />
+      <div className="archive-workspace"><ArchiveSidebar data={data} collectionId={collectionId} setCollectionId={setCollectionId} selectedCollection={selectedCollection} newCollection={newCollection} setNewCollection={setNewCollection} newCollectionVisibility={newCollectionVisibility} setNewCollectionVisibility={setNewCollectionVisibility} composerOpen={composerOpen} setComposerOpen={setComposerOpen} createCollection={createCollection} exportMarkdown={exportMarkdown} exportCsv={exportCsv} exportArchiveJson={exportArchiveJson} publication={currentPublication} publishBusy={publishBusy} publishCollection={(visibility, note, attribution) => void publishSelected(visibility, note, attribution)} unpublishCollection={() => void unpublishCollection(selectedCollection!.id)} onOpenMobilePublish={() => setMobilePublishOpen(true)} onPasteLinks={canPaste ? () => setPasteOpen(true) : undefined} onOpenImport={() => setImportOpen(true)} sync={sync} retrySync={retrySync} revisions={recovery.revisions} contentSnapshots={recovery.contentSnapshots} recoveryBusy={recovery.recoveryBusy} refreshRecovery={recovery.refreshRecovery} restoreRevision={recovery.restoreRevision} auth={auth} accountBusy={accountBusy} signOut={signOut} deleteAccount={deleteAccount} onNotice={setShareNotice} />
         <ArchiveList data={data} query={filters.query} setQuery={filters.setQuery} filter={filters.filter} setFilter={filters.setFilter} sort={filters.sort} setSort={filters.setSort} counts={filters.counts} visible={filters.visible} patchItem={patchItem} recoveryBusy={recovery.recoveryBusy} captureContent={recovery.captureContent} onNotice={setShareNotice} shareNotice={shareNotice} showPostPanels={false} postsByItem={NO_POSTS} selectMode={selectMode} setSelectMode={setSelectMode} selectedIds={selectedIdsReadonly} onToggleSelected={toggleSelected} onSelectAllVisible={selectAllVisible} bulkTargetCollectionId={bulkTargetCollectionId} setBulkTargetCollectionId={setBulkTargetCollectionId} onBulkAddToCollection={bulkAddToCollection} />
       </div>
       {canPaste && selectedCollection ? (
@@ -152,6 +155,14 @@ export function ArchiveWorkspace() {
           onNotice={setShareNotice}
         />
       ) : null}
+      <ImportReadingLifeDialog
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        data={data}
+        onApply={applyArchive}
+        onNotice={setShareNotice}
+        onSelectCollection={setCollectionId}
+      />
       <MobilePublishSheet
         open={mobilePublishOpen}
         onClose={() => setMobilePublishOpen(false)}

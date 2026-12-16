@@ -19,7 +19,7 @@ export function ArchiveSidebar({
   composerOpen, setComposerOpen, createCollection, exportMarkdown, exportCsv, exportArchiveJson,
   publication, publishBusy, publishCollection, unpublishCollection, sync, retrySync, revisions,
   contentSnapshots, recoveryBusy, refreshRecovery, restoreRevision, auth, accountBusy, signOut,
-  deleteAccount, onNotice, onPasteLinks, onOpenMobilePublish,
+  deleteAccount, onNotice, onPasteLinks, onOpenImport, onOpenMobilePublish,
 }: {
   data: ArchiveData;
   collectionId: string;
@@ -52,6 +52,7 @@ export function ArchiveSidebar({
   deleteAccount: () => Promise<void>;
   onNotice: (message: string) => void;
   onPasteLinks?: () => void;
+  onOpenImport?: () => void;
   onOpenMobilePublish?: () => void;
 }) {
   const namedCollections = data.collections.filter((collection) => collection.id !== "inbox");
@@ -73,7 +74,8 @@ export function ArchiveSidebar({
       <label htmlFor="collection-visibility">Visibility</label><VisibilitySelect id="collection-visibility" value={newCollectionVisibility} onChange={setNewCollectionVisibility} />
       <div><button type="submit">Create</button><button type="button" onClick={() => setComposerOpen(false)}>Cancel</button></div>
     </form> : <button className="new-collection-button" onClick={() => setComposerOpen(true)}><span aria-hidden="true">＋</span> New collection</button>}
-    <details className="archive-portability"><summary>Export &amp; share</summary><div className="archive-sidebar-actions" aria-label="Archive portability">
+    <details className="archive-portability"><summary>Import, export &amp; share</summary><div className="archive-sidebar-actions" aria-label="Archive portability">
+      {onOpenImport ? <button type="button" onClick={onOpenImport}>Import Obsidian / Notion…</button> : null}
       <button type="button" onClick={exportMarkdown}>Markdown <span aria-hidden="true">↓</span></button><button type="button" onClick={exportCsv}>Notion CSV <span aria-hidden="true">↓</span></button><button type="button" onClick={() => void exportArchiveJson()}>Full JSON archive <span aria-hidden="true">↓</span></button>
     </div></details>
     {selectedCollection && selectedCollection.id !== "inbox" && selectedCollection.id !== "all" ? (
