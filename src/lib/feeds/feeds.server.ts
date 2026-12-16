@@ -24,6 +24,7 @@ import {
   vetCachedSummary,
 } from "./summary";
 import { BoundedCache, feedCacheKey } from "./feedCache";
+import { getSharedFeedCacheStore } from "./feedCacheStore.server";
 
 const parser = new Parser({
   timeout: 6_000,
@@ -296,6 +297,50 @@ async function networkFetch(sourceId: string, sourceById: Map<string, SourceDef>
   }
 }
 
+function persistToSharedCache(cacheKey: string, entry: CacheEntry): void {
+  if (entry.error && !entry.articles.length) return;
+  const shared = getSharedFeedCacheStore();
+  if (!shared) return;
+  void shared.write(cacheKey, entry, entry.fetchedAt).catch(() => {});
+}
+
+async function hydrateL1FromSharedCache(
+  sourceIds: string[],
+  sourceById: Map<string, SourceDef>
+): Promise<void> {
+  const shared = getSharedFeedCacheStore();
+  if (!shared) return;
+
+  const missingKeys: string[] = [];
+  const now = Date.now();
+  for (const id of sourceIds) {
+    if (parseCollectionSourceId(id)) continue;
+    const def = sourceById.get(id);
+    if (!def) continue;
+    const key = feedCacheKey(def);
+    const existing = feedCache.get(key);
+    if (existing && existing.summaryQuality === SUMMARY_QUALITY_VERSION && now - existing.fetchedAt < CACHE_STALE_MS) {
+      continue;
+    }
+    missingKeys.push(key);
+  }
+
+  if (!missingKeys.length) return;
+  const rows = await shared.readMany(missingKeys).catch(() => new Map<string, unknown>());
+  for (const [key, raw] of rows) {
+    if (!raw || typeof raw !== "object") continue;
+    const entry = raw as Partial<CacheEntry>;
+    if (
+      entry.summaryQuality !== SUMMARY_QUALITY_VERSION ||
+      typeof entry.fetchedAt !== "number" ||
+      !Array.isArray(entry.articles)
+    ) {
+      continue;
+    }
+    feedCache.set(key, entry as CacheEntry);
+  }
+}
+
 function getOrFetchEntry(sourceId: string, forceRefresh: boolean, sourceById: Map<string, SourceDef>): {
   entry: CacheEntry | null;
   promise: Promise<CacheEntry> | null;
@@ -345,10 +390,12 @@ function getOrFetchEntry(sourceId: string, forceRefresh: boolean, sourceById: Ma
           if (entry.error && cached.articles.length && !entry.articles.length) {
             const merged = { ...cached, fetchedAt: Date.now() };
             feedCache.set(cacheKey, merged);
+            persistToSharedCache(cacheKey, merged);
             inflight.delete(cacheKey);
             return merged;
           }
           feedCache.set(cacheKey, entry);
+          persistToSharedCache(cacheKey, entry);
           inflight.delete(cacheKey);
           return entry;
         });
@@ -362,6 +409,7 @@ function getOrFetchEntry(sourceId: string, forceRefresh: boolean, sourceById: Ma
   if (!promise) {
     promise = networkFetch(sourceId, sourceById).then((entry) => {
       feedCache.set(cacheKey, entry);
+      persistToSharedCache(cacheKey, entry);
       inflight.delete(cacheKey);
       return entry;
     });
@@ -446,6 +494,9 @@ export async function fetchFeeds(options: {
 }> {
   const { sourceIds, limit, hours, forceRefresh = false, customSources = [] } = options;
   const sourceById = sourceByIdMap(customSources);
+  if (!forceRefresh) {
+    await hydrateL1FromSharedCache(sourceIds, sourceById);
+  }
   let hits = 0;
   let misses = 0;
   let revalidating = 0;

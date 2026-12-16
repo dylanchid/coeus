@@ -20,6 +20,7 @@ export function useSearchField({
 }) {
   const [search, setSearch] = useState("");
   const searchHydrated = useRef(false);
+  const persistTimeout = useRef<number | null>(null);
   const deferredSearch = useDeferredValue(search);
 
   useEffect(() => {
@@ -28,9 +29,26 @@ export function useSearchField({
     setSearch(prefs.lastSearch);
   }, [prefs]);
 
+  useEffect(() => {
+    return () => {
+      if (persistTimeout.current !== null) window.clearTimeout(persistTimeout.current);
+    };
+  }, []);
+
   const changeSearch = useCallback((value: string) => {
     setSearch(value);
-    onSearchChange(value);
+    if (persistTimeout.current !== null) {
+      window.clearTimeout(persistTimeout.current);
+      persistTimeout.current = null;
+    }
+    if (!value) {
+      onSearchChange("");
+      return;
+    }
+    persistTimeout.current = window.setTimeout(() => {
+      persistTimeout.current = null;
+      onSearchChange(value);
+    }, 400);
   }, [onSearchChange]);
 
   const focusSearch = useCallback(() => {

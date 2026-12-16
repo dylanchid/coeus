@@ -123,12 +123,16 @@ export function balanceStories(sources: SourceFeed[]): Story[] {
   return result;
 }
 
-function highlight(text: string, terms: string[]) {
+function compileHighlightRegex(terms: string[]): RegExp | null {
   const tokens = [...new Set(terms.map((term) => term.trim()).filter(Boolean))]
     .sort((a, b) => b.length - a.length)
     .map((token) => token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (!tokens.length) return text;
-  const re = new RegExp(`(${tokens.join("|")})`, "gi");
+  if (!tokens.length) return null;
+  return new RegExp(`(${tokens.join("|")})`, "gi");
+}
+
+function highlightWithRegex(text: string, re: RegExp | null) {
+  if (!re) return text;
   return text.split(re).map((part, index) =>
     index % 2 === 1 ? (
       <mark key={index}>{part}</mark>
@@ -163,6 +167,25 @@ function StoryFeedInner({
     [sources, view, keywordRules, sourceWeights]
   );
   const detailed = representation === "detailed";
+  const queryTerms = useMemo(
+    () => highlightQuery.trim().split(/\s+/).filter(Boolean),
+    [highlightQuery]
+  );
+  const highlightRegexByStory = useMemo(() => {
+    const compiled = new Map<string, RegExp | null>();
+    const perStory = new Map<string, RegExp | null>();
+    for (const story of stories) {
+      const matched = story.matchedTerms ?? [];
+      const cacheKey = matched.length ? matched.join("\0") : "";
+      let re = compiled.get(cacheKey);
+      if (re === undefined) {
+        re = compileHighlightRegex([...queryTerms, ...matched]);
+        compiled.set(cacheKey, re);
+      }
+      perStory.set(story.key, re);
+    }
+    return perStory;
+  }, [stories, queryTerms]);
 
   if (!stories.length) {
     return (
@@ -186,10 +209,7 @@ function StoryFeedInner({
           const engagement = story.article.engagement
             ? formatEngagement(story.article.engagement)
             : null;
-          const highlightTerms = [
-            ...highlightQuery.trim().split(/\s+/).filter(Boolean),
-            ...(story.matchedTerms ?? []),
-          ];
+          const highlightRe = highlightRegexByStory.get(story.key) ?? null;
           const isSeen = seenArticleIds?.has(story.article.id) ?? false;
           return (
             <li key={story.key} className={`story-item${isSeen ? " is-seen" : ""}`}>
@@ -234,12 +254,12 @@ function StoryFeedInner({
                   event.preventDefault();
                   onOpen(story.article, story.sourceName, story.sourceHomeUrl, story.sourceTopic);
                 }}>
-                  {highlight(story.article.title, highlightTerms)}<ExternalLinkHint />
+                  {highlightWithRegex(story.article.title, highlightRe)}<ExternalLinkHint />
                 </a>
               </h2>
               {detailed && story.article.summary ? (
                 <p className="story-summary">
-                  {highlight(story.article.summary, highlightTerms)}
+                  {highlightWithRegex(story.article.summary, highlightRe)}
                 </p>
               ) : null}
               <span className="story-actions">
