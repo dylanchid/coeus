@@ -1298,11 +1298,11 @@ mark {
 }
 
 .story-summary {
-  max-width: 48rem;
+  max-width: var(--measure);
   margin: 0.2rem 0 0;
   color: var(--muted);
   font-size: var(--text-control);
-  line-height: 1.45;
+  line-height: var(--leading);
 }
 
 .story-feed.is-compact .story-item {
@@ -1543,4 +1543,60 @@ li.is-seen > .story-link,
 
 .watch-chip-remove:hover {
   opacity: 1;
+}
+
+/* —— Ranking templates & live tester —— */
+.ranking-templates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  margin-bottom: 0.65rem;
+}
+
+.ranking-templates-label {
+  color: var(--text-secondary);
+  font-size: var(--text-label);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ranking-template-btn {
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--text-meta);
+  padding: 0.25rem 0.5rem;
+  cursor: pointer;
+}
+
+.ranking-template-btn:hover {
+  border-color: var(--rule-strong);
+  background: var(--surface-inverse);
+  color: var(--text-inverse);
+}
+
+.ranking-tester {
+  margin: 0.65rem 0 0.85rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--rule);
+  font-size: var(--text-meta);
+}
+
+.ranking-tester-note {
+  margin: 0 0 0.45rem;
+  color: var(--text-secondary);
+}
+
+.ranking-tester-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.ranking-tester-reasons {
+  color: var(--text-secondary);
+  font-size: var(--text-label);
 }

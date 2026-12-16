@@ -5,6 +5,8 @@ import type {
   FontId,
   HomeViewId,
   KeywordRule,
+  LineHeightId,
+  MeasureId,
   PaletteId,
   PrefsStore,
   StoryRepresentationId,
@@ -31,6 +33,8 @@ const THEMES: ThemeMode[] = ["system", "light", "dark"];
 const FONTS: FontId[] = ["mono", "sans", "serif", "slab"];
 const PALETTES: PaletteId[] = ["ink", "paper", "terminal", "copper", "rose"];
 const DENSITIES: DensityId[] = ["comfortable", "compact"];
+const MEASURES: MeasureId[] = ["narrow", "standard", "wide"];
+const LINE_HEIGHTS: LineHeightId[] = ["tight", "normal", "relaxed"];
 const COLUMNS: ColumnCount[] = [1, 2, 3, 4];
 const HOME_VIEWS: HomeViewId[] = ["grid", "top", "focus", "ranked"];
 const STORY_REPRESENTATIONS: StoryRepresentationId[] = ["compact", "detailed"];
@@ -56,6 +60,8 @@ export const DEFAULT_PREFS: UserPrefs = {
   font: "mono",
   palette: "ink",
   density: "comfortable",
+  measure: "standard",
+  lineHeight: "normal",
   keywordRules: [],
   sourceWeights: {},
   sourceRatings: {},
@@ -245,6 +251,8 @@ export function mergeWithDefaults(raw: Partial<UserPrefs> | null): UserPrefs {
     font: pick(raw.font, FONTS, "mono"),
     palette: pick(raw.palette, PALETTES, "ink"),
     density: pick(raw.density, DENSITIES, "comfortable"),
+    measure: pick(raw.measure, MEASURES, "standard"),
+    lineHeight: pick(raw.lineHeight, LINE_HEIGHTS, "normal"),
     keywordRules: sanitizeKeywordRules(raw.keywordRules),
     sourceWeights: sanitizeSourceWeights(raw.sourceWeights),
     sourceRatings: sanitizeSourceRatings(raw.sourceRatings),
@@ -311,4 +319,16 @@ export const PALETTE_OPTIONS: { id: PaletteId; label: string }[] = [
   { id: "terminal", label: "Terminal" },
   { id: "copper", label: "Copper" },
   { id: "rose", label: "Rose" },
+];
+
+export const MEASURE_OPTIONS: { id: MeasureId; label: string }[] = [
+  { id: "narrow", label: "Narrow" },
+  { id: "standard", label: "Standard" },
+  { id: "wide", label: "Wide" },
+];
+
+export const LINE_HEIGHT_OPTIONS: { id: LineHeightId; label: string }[] = [
+  { id: "tight", label: "Tight" },
+  { id: "normal", label: "Normal" },
+  { id: "relaxed", label: "Relaxed" },
 ];

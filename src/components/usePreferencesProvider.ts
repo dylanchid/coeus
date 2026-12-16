@@ -81,6 +81,8 @@ export function usePreferencesProvider(): PreferencesContextValue {
     root.dataset.palette = prefs.palette;
     root.dataset.font = prefs.font;
     root.dataset.density = prefs.density;
+    root.dataset.measure = prefs.measure;
+    root.dataset.lineHeight = prefs.lineHeight;
     root.dataset.homeView = prefs.homeView;
     root.dataset.storyRepresentation = prefs.storyRepresentation;
     root.style.setProperty("--cols", String(prefs.columns));

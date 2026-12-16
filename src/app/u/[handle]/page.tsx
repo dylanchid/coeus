@@ -8,6 +8,7 @@ import { decodeProfileFeedCursor, PROFILE_FEED_PAGE_SIZE } from "@/lib/profiles/
 import { loadProfileIdentity } from "@/lib/profiles/profilePageLoader.server";
 import { SupabaseProfileStore } from "@/lib/profiles/profileStore.server";
 import { SupabaseProfileFollowStore } from "@/lib/profiles/profileFollowStore.server";
+import { SupabasePreferencesSyncStore } from "@/lib/prefsSyncStore.server";
 import { authenticateArchiveRequest, createAdminSupabaseClient } from "@/lib/supabase.server";
 import type { Viewer } from "@/lib/visibility";
 import {
@@ -64,6 +65,7 @@ export default async function ProfilePage({
   const admin = createAdminSupabaseClient();
   const profileStore = new SupabaseProfileStore(admin);
   const followStore = new SupabaseProfileFollowStore(admin);
+  const prefsStore = new SupabasePreferencesSyncStore(admin);
 
   const activeTab = resolveProfileTab(query.tab);
   const feedCursor = decodeProfileFeedCursor(query.cursor);
@@ -78,12 +80,17 @@ export default async function ProfilePage({
         ? { kind: "signed-in", id: viewerId }
         : { kind: "anonymous" };
 
-  const [collectionsPage, collectionCount, followers, following] = await Promise.all([
+  const [collectionsPage, collectionCount, followers, following, curatorPrefs] = await Promise.all([
     profileStore.pageOwnedPublications(profile.id, feedRequest),
     profileStore.countVisibleOwnedPublications(profile.id, viewer),
     followStore.countFollowers(profile.id),
     followStore.countFollowing(profile.id),
+    prefsStore.get(profile.id).catch(() => null),
   ]);
+
+  const inheritedTheme = curatorPrefs?.prefs
+    ? { theme: curatorPrefs.prefs.theme, palette: curatorPrefs.prefs.palette }
+    : null;
 
   const view = deriveProfileView(profile, collectionsPage.items, viewer, {
     sections: profile.sections,
@@ -110,6 +117,7 @@ export default async function ProfilePage({
         openEditor={openEditor}
         paginatedCollections={paginatedCollections}
         onCursor={feedCursor !== null}
+        inheritedTheme={inheritedTheme}
       />
     </AppShell>
   );

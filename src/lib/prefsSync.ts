@@ -39,6 +39,8 @@ const SCALAR_KEYS = [
   "font",
   "palette",
   "density",
+  "measure",
+  "lineHeight",
   "hideSeen",
 ] as const;
 

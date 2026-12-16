@@ -6,6 +6,10 @@ export type PaletteId = "ink" | "paper" | "terminal" | "copper" | "rose";
 
 export type DensityId = "comfortable" | "compact";
 
+export type MeasureId = "narrow" | "standard" | "wide";
+
+export type LineHeightId = "tight" | "normal" | "relaxed";
+
 export type ColumnCount = 1 | 2 | 3 | 4;
 
 /** Story ordering on the homescreen. */
@@ -109,6 +113,8 @@ export interface UserPrefs {
   font: FontId;
   palette: PaletteId;
   density: DensityId;
+  measure: MeasureId;
+  lineHeight: LineHeightId;
   /** Weighted interests used only by the opt-in Ranked view. */
   keywordRules: KeywordRule[];
   /** Per-source affinity where 1 is neutral, 0.5 deprioritizes, and 1.5 favors. */
