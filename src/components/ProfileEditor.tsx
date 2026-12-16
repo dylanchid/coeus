@@ -221,6 +221,7 @@ export function ProfileEditor({
           <input
             ref={coverInput}
             type="file"
+            aria-label="Upload cover image"
             accept={ALLOWED_MEDIA_TYPES.join(",")}
             onChange={async (event) => {
               const file = event.target.files?.[0];
@@ -239,6 +240,7 @@ export function ProfileEditor({
           <input
             ref={avatarInput}
             type="file"
+            aria-label="Upload avatar image"
             accept={ALLOWED_MEDIA_TYPES.join(",")}
             onChange={async (event) => {
               const file = event.target.files?.[0];

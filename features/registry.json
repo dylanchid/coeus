@@ -1217,7 +1217,56 @@
         "mobile"
       ],
       "execution": "cataloged",
-      "steps": [],
+      "steps": [
+        {
+          "id": "step-source-1-catalog",
+          "title": "Open Sources catalog",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": ["src/app/sources/page.tsx", "src/components/DiscoverSourcesApp.tsx"],
+          "beadsIds": [],
+          "screenId": "screen.sources",
+          "stateId": "screen.sources.catalog",
+          "action": "Visit /sources and wait for the source directory",
+          "assertions": ["Source catalog is visible"]
+        },
+        {
+          "id": "step-source-2-filter",
+          "title": "Filter sources by query",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": ["src/components/DiscoverSourcesApp.tsx"],
+          "beadsIds": [],
+          "screenId": "screen.sources",
+          "stateId": "screen.sources.filter-active",
+          "action": "Filter the catalog for a specific source",
+          "assertions": ["Filtered source list narrows"]
+        },
+        {
+          "id": "step-source-3-add",
+          "title": "Toggle a source in the catalog",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": ["src/components/DiscoverSourcesApp.tsx"],
+          "beadsIds": [],
+          "screenId": "screen.sources",
+          "stateId": "screen.sources.source-added",
+          "action": "Add an unadded source from the catalog",
+          "assertions": ["Source is marked added"]
+        },
+        {
+          "id": "step-source-4-opml-settings",
+          "title": "Open Settings Sources and OPML controls",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": ["src/components/SettingsMenu.tsx"],
+          "beadsIds": [],
+          "screenId": "screen.settings",
+          "stateId": "screen.settings.sources",
+          "action": "Open Settings → Sources to verify OPML import/export controls",
+          "assertions": ["Sources settings panel and OPML controls are visible"]
+        }
+      ],
       "references": [
         "docs/ux/user-flow-research-and-test-plan.md"
       ]
@@ -1242,7 +1291,44 @@
         "mobile"
       ],
       "execution": "cataloged",
-      "steps": [],
+      "steps": [
+        {
+          "id": "step-archive-1-populated",
+          "title": "Open populated Archive",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": ["src/app/archive/page.tsx", "src/components/ArchiveApp.tsx"],
+          "beadsIds": [],
+          "screenId": "screen.archive",
+          "stateId": "screen.archive.populated",
+          "action": "Visit /archive with saved items",
+          "assertions": ["Saved items are listed"]
+        },
+        {
+          "id": "step-archive-2-filter",
+          "title": "Filter Archive items",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": ["src/components/ArchiveApp.tsx"],
+          "beadsIds": [],
+          "screenId": "screen.archive",
+          "stateId": "screen.archive.filter-active",
+          "action": "Apply search filter in Archive",
+          "assertions": ["Matching archive items remain visible"]
+        },
+        {
+          "id": "step-archive-3-destinations",
+          "title": "Inspect Archive export and destinations",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": ["src/components/ArchiveApp.tsx"],
+          "beadsIds": [],
+          "screenId": "screen.archive",
+          "stateId": "screen.archive.destinations",
+          "action": "Open Sync destinations and verify export/recovery controls",
+          "assertions": ["Export and destination panels are reachable"]
+        }
+      ],
       "references": [
         "docs/ux/user-flow-research-and-test-plan.md"
       ]
@@ -1273,7 +1359,44 @@
         "mobile"
       ],
       "execution": "cataloged",
-      "steps": [],
+      "steps": [
+        {
+          "id": "step-collection-1-listing",
+          "title": "Browse published collections listing",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": ["src/app/c/page.tsx", "src/components/PublicCollectionList.tsx"],
+          "beadsIds": [],
+          "screenId": "screen.collections",
+          "stateId": "screen.collections.populated",
+          "action": "Visit /c with a published collection",
+          "assertions": ["Published collection appears in listing"]
+        },
+        {
+          "id": "step-collection-2-page",
+          "title": "Open published collection page and follow",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": ["src/app/c/[slug]/page.tsx"],
+          "beadsIds": [],
+          "screenId": "screen.collection",
+          "stateId": "screen.collection.signed-out",
+          "action": "Open /c/[slug] and follow the collection as a Reader source",
+          "assertions": ["Collection header and Follow collection control work"]
+        },
+        {
+          "id": "step-collection-3-reader",
+          "title": "Return to Reader with followed collection",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": ["src/app/page.tsx", "src/components/NewsApp.tsx"],
+          "beadsIds": [],
+          "screenId": "screen.reader",
+          "stateId": "screen.reader.populated-grid",
+          "action": "Open / in Grid view",
+          "assertions": ["Reader loads with followed source available"]
+        }
+      ],
       "references": [
         "docs/ux/user-flow-research-and-test-plan.md"
       ]
@@ -1304,7 +1427,56 @@
         "mobile"
       ],
       "execution": "cataloged",
-      "steps": [],
+      "steps": [
+        {
+          "id": "step-signin-1-entry",
+          "title": "Visit /signin while signed out",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": ["src/app/signin/page.tsx", "src/components/SignInPanel.tsx"],
+          "beadsIds": [],
+          "screenId": "screen.signin",
+          "stateId": "screen.signin.signed-out",
+          "action": "Visit /signin",
+          "assertions": ["OAuth sign-in options are visible"]
+        },
+        {
+          "id": "step-signin-2-welcome",
+          "title": "Load /welcome onboarding for fresh account",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": ["src/app/welcome/page.tsx", "src/components/WelcomeForm.tsx"],
+          "beadsIds": [],
+          "screenId": "screen.welcome",
+          "stateId": "screen.welcome.fresh-account",
+          "action": "Authenticate as a fresh account and visit /welcome",
+          "assertions": ["Handle onboarding form is visible"]
+        },
+        {
+          "id": "step-signin-3-shell",
+          "title": "Verify signed-in header shell",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": ["src/components/AppShell.tsx"],
+          "beadsIds": [],
+          "screenId": "screen.shell",
+          "stateId": "screen.shell.signed-in-owner",
+          "action": "Visit / as an established signed-in account",
+          "assertions": ["Account menu is visible in header"]
+        },
+        {
+          "id": "step-signin-4-archive",
+          "title": "Open Archive while signed in",
+          "lifecycle": "live",
+          "scopePolicy": "keep",
+          "owningFiles": ["src/app/archive/page.tsx", "src/components/ArchiveApp.tsx"],
+          "beadsIds": [],
+          "screenId": "screen.archive",
+          "stateId": "screen.archive.populated",
+          "action": "Open /archive while signed in",
+          "assertions": ["Archive renders and syncs"]
+        }
+      ],
       "references": [
         "docs/ux/user-flow-research-and-test-plan.md"
       ]

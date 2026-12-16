@@ -112,3 +112,28 @@ test("CopyLinkButton writes the canonical url and confirms", async () => {
   assert.equal(clipboardText, url);
   await screen.findByRole("button", { name: "Copied ✓" });
 });
+
+test("CopyLinkButton falls back to transient input when clipboard write rejects", async () => {
+  const url = "https://coeus.example/c/fallback";
+  const originalClipboard = dom.window.navigator.clipboard;
+  const originalExec = (document as unknown as { execCommand?: (cmd: string) => boolean }).execCommand;
+  let execCalls = 0;
+  Object.defineProperty(dom.window.navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: async () => { throw new Error("Denied"); } },
+  });
+  (document as unknown as { execCommand: (cmd: string) => boolean }).execCommand = (cmd: string) => {
+    if (cmd === "copy") execCalls += 1;
+    return cmd === "copy";
+  };
+  try {
+    render(<CopyLinkButton url={url} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    await screen.findByRole("button", { name: "Copied ✓" });
+    assert.equal(execCalls, 1);
+  } finally {
+    Object.defineProperty(dom.window.navigator, "clipboard", { configurable: true, value: originalClipboard });
+    if (originalExec) (document as unknown as { execCommand: (cmd: string) => boolean }).execCommand = originalExec;
+    else delete (document as unknown as { execCommand?: (cmd: string) => boolean }).execCommand;
+  }
+});

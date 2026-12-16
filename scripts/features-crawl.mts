@@ -33,7 +33,7 @@ async function capture(page: Page, targetId: string, targetType: 'screen_state'|
     const probes = await page.evaluate(probeDocument);
     telemetry.events.push(...probes);
     await mkdir(dirname('.verification/snapshots/'+path), { recursive: true });
-    await page.screenshot({ path: '.verification/snapshots/'+path, fullPage: false });
+    await page.screenshot({ path: '.verification/snapshots/'+path, fullPage: false, caret: 'initial' });
     manifest.push({ targetId, viewport, ...VIEWPORTS[viewport], path, runId });
     // Only discover same-origin links; API and metadata routes are outside the screen inventory.
     for (const href of await page.locator('a[href]').evaluateAll((links) => links.map((a) => (a as HTMLAnchorElement).href))) {
@@ -468,32 +468,101 @@ try {
       }
     }
     if (only !== 'screens') {
-      const context = await browser.newContext({ baseURL, viewport: VIEWPORTS[viewport] });
-      const page = await context.newPage();
-      const workflow = registry.workflows.find((w) => w.execution === 'flagship')!;
-      let savedUrl = '';
-      try {
-        const actions = [
-          async () => { await page.goto('/'); await expect(page.getByRole('dialog', { name: /pick a few worlds/i })).toBeVisible(); },
+      const workflowActions: Record<string, (page: Page, viewport: Viewport) => (() => Promise<void>)[]> = {
+        'workflow.first-visit-to-archive': (page, viewport) => {
+          let savedUrl = '';
+          return [
+            async () => { await page.goto('/'); await expect(page.getByRole('dialog', { name: /pick a few worlds/i })).toBeVisible(); },
+            async () => {
+              await page.getByRole('button', { name: 'Skip, just read' }).click();
+              await page.goto('/sources'); await expect(page.locator('main').first()).toBeVisible();
+              await page.goto('/archive'); await expect(page.getByText('Nothing saved yet.', { exact: true })).toBeVisible();
+              await page.goto('/sources');
+            },
+            async () => {
+              await page.goto('/');
+              if (viewport === 'mobile') await page.getByRole('button', { name: 'View & filters' }).click();
+              await page.getByRole('button', { name: 'Top', exact: true }).click();
+              await expect(page.getByRole('button', { name: 'Top', exact: true })).toHaveAttribute('aria-pressed', 'true');
+              await expect(page.locator('.story-feed li').first()).toBeVisible({ timeout: 30000 });
+              savedUrl = (await page.locator('.story-feed li').first().locator('.story-title a').getAttribute('href')) ?? '';
+            },
+            async () => { const save = page.getByRole('button', { name: '+ save to archive', exact: true }).first(); await save.click(); await expect(page.getByRole('button', { name: 'saved to archive', exact: true }).first()).toBeVisible(); },
+            async () => { expect(savedUrl).not.toBe(''); await page.goto('/archive'); await expect(page.locator(`.archive-item a[href=${JSON.stringify(savedUrl)}]`).first()).toBeVisible(); await expect(page.getByText('Nothing saved yet.', { exact: true })).toHaveCount(0); },
+          ];
+        },
+        'workflow.source-setup-and-opml': (page) => [
+          async () => { await seedFirstRunSkipped(page); await page.goto('/sources'); await expect(page.locator('.source-directory li').first()).toBeVisible(); },
+          async () => { await page.getByPlaceholder('Source, topic, tag, or region').fill('quanta'); await expect(page.locator('.source-directory li')).toHaveCount(1); },
           async () => {
-            await page.getByRole('button', { name: 'Skip, just read' }).click();
-            await page.goto('/sources'); await expect(page.locator('main').first()).toBeVisible();
-            await page.goto('/archive'); await expect(page.getByText('Nothing saved yet.', { exact: true })).toBeVisible();
-            await page.goto('/sources');
+            await page.getByPlaceholder('Source, topic, tag, or region').fill('');
+            const firstUnadded = page.locator('.source-directory li:not(.is-added)').first();
+            await expect(firstUnadded).toBeVisible();
+            const name = (await firstUnadded.locator('.source-directory-name').textContent())!.trim();
+            const target = page.locator('.source-directory li').filter({ hasText: name }).first();
+            await target.getByRole('button', { name: '+ Add' }).click();
+            await expect(target.getByRole('button', { name: 'Added ✓' })).toBeVisible();
           },
           async () => {
             await page.goto('/');
-            if (viewport === 'mobile') await page.getByRole('button', { name: 'View & filters' }).click();
-            await page.getByRole('button', { name: 'Top', exact: true }).click();
-            await expect(page.getByRole('button', { name: 'Top', exact: true })).toHaveAttribute('aria-pressed','true');
-            await expect(page.locator('.story-feed li').first()).toBeVisible({ timeout: 30000 });
-            savedUrl = (await page.locator('.story-feed li').first().locator('.story-title a').getAttribute('href')) ?? '';
+            await page.getByRole('button', { name: 'Settings menu' }).click();
+            await page.getByRole('menuitem', { name: 'Settings' }).click();
+            const tabs = page.locator('#settings-popover nav.settings-tabs');
+            await tabs.getByRole('button', { name: 'Sources', exact: true }).click();
+            await expect(tabs.getByRole('button', { name: 'Sources', exact: true })).toHaveAttribute('aria-pressed', 'true');
           },
-          async () => { const save = page.getByRole('button', { name: '+ save to archive', exact: true }).first(); await save.click(); await expect(page.getByRole('button', { name: 'saved to archive', exact: true }).first()).toBeVisible(); },
-          async () => { expect(savedUrl).not.toBe(''); await page.goto('/archive'); await expect(page.locator(`.archive-item a[href=${JSON.stringify(savedUrl)}]`).first()).toBeVisible(); await expect(page.getByText('Nothing saved yet.', { exact: true })).toHaveCount(0); },
-        ];
-        for (const [index, step] of workflow.steps.entries()) await capture(page, step.id, 'workflow_step', viewport, `workflows/first-visit-to-archive/${step.id}-${viewport}.png`, actions[index]);
-      } finally { await context.close(); }
+        ],
+        'workflow.archive-organize-export-recover': (page) => [
+          async () => { await seedFirstRunSkipped(page); await seedLocalArchiveItems(page, 'workflow-archive', 2); await page.goto('/archive'); await expect(page.locator('.archive-item').first()).toBeVisible(); },
+          async () => { await page.getByRole('searchbox', { name: 'Search this view' }).fill('workflow-archive'); await expect(page.locator('.archive-item').first()).toBeVisible(); },
+          async () => {
+            await page.getByRole('searchbox', { name: 'Search this view' }).fill('');
+            await page.locator('summary', { hasText: 'Sync destinations' }).click();
+            await expect(page.locator('.destinations-panel')).toBeVisible();
+          },
+        ],
+        'workflow.collection-publish-and-follow': (page, viewport) => {
+          let publication: { slug: string; id: string; name: string; collectionLocalId: string } | undefined;
+          return [
+            async () => {
+              await seedFirstRunSkipped(page);
+              publication = await fixtures.publishedCollection();
+              await page.goto('/c');
+              await expect(page.getByRole('link', { name: publication.name })).toBeVisible();
+            },
+            async () => {
+              await page.goto(`/c/${publication!.slug}`);
+              await expect(page.locator('.public-collection-kicker')).toHaveText('[PUBLISHED COLLECTION]');
+              await page.getByRole('button', { name: 'Follow collection' }).first().click();
+            },
+            async () => {
+              await page.goto('/');
+              if (viewport === 'mobile') await page.getByRole('button', { name: 'View & filters' }).click();
+              await page.getByRole('button', { name: 'Grid', exact: true }).click();
+              await expect(page.locator('.source-col .story-save').first()).toBeVisible({ timeout: 30_000 });
+            },
+          ];
+        },
+        'workflow.optional-account-signin': (page) => [
+          async () => { await seedFirstRunSkipped(page); await page.goto('/signin'); await expect(page.getByRole('heading', { name: /Sign in/i })).toBeVisible(); },
+          async () => { await fixtures.authenticate(page, 'fresh'); await page.goto('/welcome'); await expect(page.getByRole('textbox', { name: /Handle/i })).toBeVisible(); },
+          async () => { const owner = await fixtures.authenticate(page, 'owner'); await page.goto('/'); await expect(page.getByRole('button', { name: `Account menu, @${owner.handle}` })).toBeVisible({ timeout: 20_000 }); },
+          async () => { await page.goto('/archive'); await expect(page.getByRole('heading', { name: 'Everything worth returning to.' })).toBeVisible(); },
+        ],
+      };
+
+      for (const workflow of registry.workflows.filter((w) => w.steps.length > 0)) {
+        const buildActions = workflowActions[workflow.id];
+        if (!buildActions) continue;
+        const context = await browser.newContext({ baseURL, viewport: VIEWPORTS[viewport] });
+        const page = await context.newPage();
+        try {
+          const actions = buildActions(page, viewport);
+          for (const [index, step] of workflow.steps.entries()) {
+            await capture(page, step.id, 'workflow_step', viewport, `workflows/${workflow.id.replace(/^workflow\./, '')}/${step.id}-${viewport}.png`, actions[index]);
+          }
+        } finally { await context.close(); }
+      }
     }
   }
 } finally {

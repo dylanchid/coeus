@@ -176,3 +176,68 @@
     flex: 1;
   }
 }
+
+@media (max-width: 768px) {
+  .site-header a,
+  .site-header button,
+  [role="toolbar"] a,
+  [role="toolbar"] button,
+  .story-save,
+  .sources-topic-group > div button,
+  .archive-item-tools select,
+  .archive-item-tools button,
+  .archive-post-publish-body select,
+  .archive-post-publish-body button,
+  .archive-empty button,
+  .share-compose select,
+  .social-composer-actions button,
+  .archive-star,
+  .profile-actions a,
+  .profile-actions button,
+  .public-collection-actions a,
+  .public-collection-actions button,
+  .follow-control,
+  .settings-tabs button,
+  .settings-actions button,
+  .source-directory-actions button,
+  .add-source-row button,
+  .opml-controls button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .story-save {
+    margin-block: 0;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .sources-topic-group > div button {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .star-rating {
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .star-rating-star,
+  .star-rating.is-compact .star-rating-star {
+    --star: 44px;
+    width: 88px;
+    height: 44px;
+    display: inline-flex;
+    justify-content: center;
+  }
+
+  .star-rating-star svg {
+    position: relative;
+  }
+
+  .star-rating .star-empty,
+  .star-rating .star-crop {
+    left: 22px;
+    right: auto;
+  }
+}

@@ -2,14 +2,28 @@
 
 import { useCallback, useRef, useState } from "react";
 
+function copyViaTransientInput(text: string): boolean {
+  const field = document.createElement("textarea");
+  field.value = text;
+  field.setAttribute("readonly", "");
+  field.className = "public-collection-copy-fallback";
+  document.body.appendChild(field);
+  try {
+    field.select();
+    field.setSelectionRange(0, text.length);
+    return document.execCommand("copy");
+  } finally {
+    field.remove();
+  }
+}
+
 /**
  * Copy the collection's canonical URL. Shows a short confirmation and falls back
- * to select-text when the Clipboard API is unavailable.
+ * to a transient textarea when the Clipboard API is unavailable.
  */
 export function CopyLinkButton({ url, className }: { url: string; className?: string }) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const fallback = useRef<HTMLInputElement>(null);
 
   const clearTimer = useCallback(() => {
     if (timer.current !== null) {
@@ -20,52 +34,35 @@ export function CopyLinkButton({ url, className }: { url: string; className?: st
 
   const copy = useCallback(async () => {
     clearTimer();
+    let ok = false;
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(url);
+        ok = true;
       } else {
-        const field = fallback.current;
-        if (!field) return;
-        field.value = url;
-        field.select();
-        field.setSelectionRange(0, url.length);
-        document.execCommand("copy");
+        ok = copyViaTransientInput(url);
       }
-      setCopied(true);
-      timer.current = setTimeout(() => {
-        timer.current = null;
-        setCopied(false);
-      }, 2000);
     } catch {
-      const field = fallback.current;
-      if (field) {
-        field.value = url;
-        field.select();
-      }
+      ok = copyViaTransientInput(url);
     }
+    if (!ok) return;
+    setCopied(true);
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      setCopied(false);
+    }, 2000);
   }, [clearTimer, url]);
 
   const label = copied ? "Copied ✓" : "Copy link";
 
   return (
-    <>
-      <button
-        type="button"
-        className={className ?? "follow-control follow-control--secondary"}
-        onClick={() => void copy()}
-        aria-live="polite"
-      >
-        {label}
-      </button>
-      <input
-        ref={fallback}
-        type="text"
-        readOnly
-        tabIndex={-1}
-        aria-hidden="true"
-        className="public-collection-copy-fallback"
-        defaultValue=""
-      />
-    </>
+    <button
+      type="button"
+      className={className ?? "follow-control follow-control--secondary"}
+      onClick={() => void copy()}
+      aria-live="polite"
+    >
+      {label}
+    </button>
   );
 }

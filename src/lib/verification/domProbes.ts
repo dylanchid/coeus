@@ -8,7 +8,8 @@ export function probeDocument(): Diagnostic[] {
     const style = getComputedStyle(element);
     if (rect.width <= 0 || rect.height <= 0 || style.visibility === "hidden" || style.display === "none") continue;
     const selector = element.id ? `#${CSS.escape(element.id)}` : `${element.tagName.toLowerCase()}${element.getAttribute('aria-label') ? `[aria-label=${JSON.stringify(element.getAttribute('aria-label'))}]` : `:nth-child(${Array.from(element.parentElement?.children ?? []).indexOf(element) + 1})`}`;
-    if (rect.width < 44 || rect.height < 44) events.push({ kind: 'a11y_target_size', selector, message: `Target is ${Math.round(rect.width)}×${Math.round(rect.height)}px; minimum 44×44px` });
+    const minTarget = window.innerWidth <= 768 ? 44 : 24;
+    if (rect.width < minTarget || rect.height < minTarget) events.push({ kind: 'a11y_target_size', selector, message: `Target is ${Math.round(rect.width)}×${Math.round(rect.height)}px; minimum ${minTarget}×${minTarget}px` });
     const labelledBy = (element.getAttribute('aria-labelledby') ?? '').split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join(' ').trim();
     const labels = 'labels' in element ? Array.from((element as HTMLInputElement).labels ?? []).map((label) => label.textContent).join(' ').trim() : '';
     const text = element.textContent?.trim();

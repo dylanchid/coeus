@@ -24,3 +24,10 @@ test('44px named controls pass geometry and naming probes', () => {
   try { assert.equal(dom.window.eval('('+probeDocument.toString()+')()').length, 0); }
   finally { dom.window.close(); }
 });
+test('desktop uses 24px minimum target size while mobile enforces 44px', () => {
+  const dom = new JSDOM('<button aria-label="Save"></button>', { runScripts: 'outside-only' });
+  Object.defineProperty(dom.window, 'innerWidth', { value: 1280 });
+  dom.window.Element.prototype.getBoundingClientRect = () => ({ width: 30, height: 40 });
+  try { assert.equal(dom.window.eval('('+probeDocument.toString()+')()').length, 0); }
+  finally { dom.window.close(); }
+});

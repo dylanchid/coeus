@@ -89,11 +89,22 @@ export async function DELETE(request: Request): Promise<Response> {
 
   if (new URL(request.url).searchParams.get("purge") === "1") {
     const admin = createAdminSupabaseClient();
-    const { data, error } = await admin.auth.admin.listUsers({ perPage: 200 });
-    if (error) return Response.json({ error: error.message }, { status: 502 });
-    const stale = data.users.filter((user) => user.email?.toLowerCase().endsWith(TEST_EMAIL_DOMAIN));
-    await Promise.all(stale.map((user) => admin.auth.admin.deleteUser(user.id)));
-    return Response.json({ purged: stale.length });
+    const staleIds: string[] = [];
+    for (let page = 1; ; page += 1) {
+      const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+      if (error) {
+        const hint = /HS256|invalid JWT/i.test(error.message)
+          ? " (check that SUPABASE_SECRET_KEY matches the target Supabase stack, e.g. `supabase status -o env` for local CLI)"
+          : "";
+        return Response.json({ error: `${error.message}${hint}` }, { status: 502 });
+      }
+      for (const user of data.users) {
+        if (user.email?.toLowerCase().endsWith(TEST_EMAIL_DOMAIN)) staleIds.push(user.id);
+      }
+      if (data.users.length < 200) break;
+    }
+    await Promise.all(staleIds.map((id) => admin.auth.admin.deleteUser(id)));
+    return Response.json({ purged: staleIds.length });
   }
 
   return new Response(null, { status: 204 });
