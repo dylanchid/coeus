@@ -39,7 +39,7 @@ export async function GET(request: Request): Promise<Response> {
       { route: "article-preview-image", operation: "fetchPreviewImage", correlationId: requestCorrelationId(request) },
       () => fetchPreviewImage(target.toString()),
     );
-    return new Response(new Uint8Array(image.body).buffer, {
+    return new Response(image.body as BodyInit, {
       headers: {
         "Content-Type": image.contentType,
         "Content-Length": String(image.body.byteLength),

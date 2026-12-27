@@ -7,7 +7,7 @@ import { cacheReaderView, getCachedReaderView, READER_VIEW_CACHE_MS } from "./re
 import type { ReaderView } from "./readerView.ts";
 import { compatibilityFromHeaders, embedCompatibilityCache } from "./embedCompatibility.server.ts";
 import { fetchSafeContent } from "../safeContentFetch.server.ts";
-import { fetchValidatedHttps, validatedHttpsUrl, type AddressResolver } from "../safeOutboundFetch.server.ts";
+import { fetchValidatedHttpsWithRedirects, type AddressResolver } from "../safeOutboundFetch.server.ts";
 import {
   isPreviewOptedOut,
   pageAppearsAccessRestricted,
@@ -24,6 +24,7 @@ const ROBOTS_CACHE_MS = 60 * 60 * 1_000;
 const ROBOTS_FAILURE_CACHE_MS = 60 * 1_000;
 const MAX_PREVIEW_IMAGE_BYTES = 2 * 1024 * 1024;
 const CARD_CACHE_MS = 60 * 60 * 1_000;
+const utf8Decoder = new TextDecoder();
 const cardCache = new BoundedCache<string, { createdAt: number; card: ArticleCard }>(200);
 const readerCache = new BoundedCache<string, { createdAt: number; view: ReaderView }>(200);
 const cardInflight = new Map<string, Promise<ArticleCardResult>>();
@@ -60,22 +61,17 @@ function defaultSchedule(task: () => Promise<void>): void {
 
 async function robotsAllows(url: URL, resolve: AddressResolver = lookup): Promise<boolean> {
   return robotsPolicyCache.allows(url, async (targetUrl) => {
-    let { url: robotsUrl, address, family } = await validatedHttpsUrl(new URL("/robots.txt", targetUrl).toString(), resolve);
-    for (let redirects = 0; redirects <= 5; redirects += 1) {
-      const response = await fetchValidatedHttps(robotsUrl, address, family, {
-        redirect: "manual",
-        signal: AbortSignal.timeout(5_000),
+    const { response } = await fetchValidatedHttpsWithRedirects(new URL("/robots.txt", targetUrl).toString(), {
+      maxBytes: ROBOTS_MAX_BYTES,
+      maxRedirects: 5,
+      timeoutMs: 5_000,
+      resolve,
+      tooManyRedirectsMessage: "Too many robots.txt redirects",
+      init: {
         headers: { "User-Agent": `${PREVIEW_AGENT}/1.0 (+https://coeuscoeus.com/source-preview-opt-out)`, Accept: "text/plain,*/*;q=0.1" },
-      }, ROBOTS_MAX_BYTES);
-      if (response.status >= 300 && response.status < 400) {
-        const location = response.headers.get("location");
-        if (!location || redirects === 5) break;
-        ({ url: robotsUrl, address, family } = await validatedHttpsUrl(new URL(location, robotsUrl).toString(), resolve));
-        continue;
-      }
-      return response;
-    }
-    throw new Error("Too many robots.txt redirects");
+      },
+    });
+    return response;
   });
 }
 
@@ -113,7 +109,7 @@ export async function createArticleCard(
     try {
       const captured = await fetchSafeContent(key);
       embedCompatibilityCache.remember(key, compatibilityFromHeaders(captured.responseHeaders));
-      const html = new TextDecoder().decode(captured.body);
+      const html = utf8Decoder.decode(captured.body);
       if (pageDisallowsPreview(html, captured.responseHeaders) || pageAppearsAccessRestricted(html, captured.responseHeaders)) {
         return { decision: { allowed: false, reason: "page-directive" } };
       }
@@ -168,7 +164,7 @@ export async function createReaderView(
       try {
         const captured = await fetchSafeContent(key);
         embedCompatibilityCache.remember(key, compatibilityFromHeaders(captured.responseHeaders));
-        const html = new TextDecoder().decode(captured.body);
+        const html = utf8Decoder.decode(captured.body);
         if (pageDisallowsPreview(html, captured.responseHeaders) || pageAppearsAccessRestricted(html, captured.responseHeaders)) {
           return { decision: { allowed: false, reason: "page-directive" } };
         }
@@ -209,28 +205,22 @@ export async function createReaderView(
 export async function fetchPreviewImage(
   initialUrl: string,
 ): Promise<{ body: Uint8Array; contentType: string }> {
-  let { url, address, family } = await validatedHttpsUrl(initialUrl);
-  for (let redirects = 0; redirects <= 5; redirects += 1) {
-    const response = await fetchValidatedHttps(url, address, family, {
-      redirect: "manual",
-      signal: AbortSignal.timeout(5_000),
+  const { response } = await fetchValidatedHttpsWithRedirects(initialUrl, {
+    maxBytes: MAX_PREVIEW_IMAGE_BYTES,
+    maxRedirects: 5,
+    timeoutMs: 5_000,
+    tooManyRedirectsMessage: "Too many preview image redirects",
+    init: {
       headers: {
         "User-Agent": `${PREVIEW_AGENT}/1.0 (+https://coeuscoeus.com/source-preview-opt-out)`,
         Accept: "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8",
       },
-    }, MAX_PREVIEW_IMAGE_BYTES);
-    if (response.status >= 300 && response.status < 400) {
-      const location = response.headers.get("location");
-      if (!location || redirects === 5) throw new Error("Too many preview image redirects");
-      ({ url, address, family } = await validatedHttpsUrl(new URL(location, url).toString()));
-      continue;
-    }
-    if (!response.ok) throw new Error("Preview image request failed");
-    const contentType = response.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase() ?? "";
-    if (!contentType.startsWith("image/") || contentType.includes("svg")) {
-      throw new Error("Unsupported preview image type");
-    }
-    return { body: new Uint8Array(await response.arrayBuffer()), contentType };
+    },
+  });
+  if (!response.ok) throw new Error("Preview image request failed");
+  const contentType = response.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase() ?? "";
+  if (!contentType.startsWith("image/") || contentType.includes("svg")) {
+    throw new Error("Unsupported preview image type");
   }
-  throw new Error("Too many preview image redirects");
+  return { body: new Uint8Array(await response.arrayBuffer()), contentType };
 }
