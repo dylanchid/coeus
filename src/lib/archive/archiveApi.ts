@@ -29,11 +29,33 @@ function errorResponse(error: string, status: number, details?: unknown): Respon
   });
 }
 
-export async function handleArchiveGet(dependencies: ArchiveApiDependencies): Promise<Response> {
+function etagMatches(ifNoneMatch: string | null, revision: number): boolean {
+  if (!ifNoneMatch) return false;
+  const target = `"revision-${revision}"`;
+  return ifNoneMatch
+    .split(",")
+    .map((part) => part.trim().replace(/^W\//, ""))
+    .some((part) => part === "*" || part === target);
+}
+
+export async function handleArchiveGet(
+  dependencies: ArchiveApiDependencies,
+  request?: Request
+): Promise<Response> {
   const ownerId = await dependencies.authenticate();
   if (!ownerId) return errorResponse("Authentication required", 401);
+  const ifNoneMatch = request?.headers.get("if-none-match") ?? null;
   try {
+    if (ifNoneMatch && dependencies.store.getCurrentRevision) {
+      const currentRevision = await dependencies.store.getCurrentRevision(ownerId);
+      if (currentRevision !== null && etagMatches(ifNoneMatch, currentRevision)) {
+        return new Response(null, { status: 304, headers: responseHeaders(currentRevision) });
+      }
+    }
     const archive = await dependencies.store.getOrCreate(ownerId);
+    if (etagMatches(ifNoneMatch, archive.snapshot.revision)) {
+      return new Response(null, { status: 304, headers: responseHeaders(archive.snapshot.revision) });
+    }
     return Response.json(archive, { headers: responseHeaders(archive.snapshot.revision) });
   } catch {
     return errorResponse("Archive storage is unavailable", 503);

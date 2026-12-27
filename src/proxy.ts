@@ -45,7 +45,11 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     for (const [name, value] of Object.entries(redirect.params ?? {})) {
       to.searchParams.set(name, value);
     }
-    return NextResponse.redirect(to);
+    const redirectResponse = NextResponse.redirect(to);
+    for (const cookie of response.cookies.getAll()) {
+      redirectResponse.cookies.set(cookie);
+    }
+    return redirectResponse;
   }
 
   return response;

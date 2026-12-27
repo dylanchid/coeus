@@ -52,14 +52,16 @@ export default async function ProfilePage({
   params: Promise<{ handle: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { handle } = await params;
-  const query = await searchParams;
+  const [{ handle }, query, viewerId] = await Promise.all([
+    params,
+    searchParams,
+    authenticateArchiveRequest(),
+  ]);
   const resolution = await loadProfileIdentity(handle);
   if (!resolution) notFound();
 
   const { profile } = resolution;
   if (resolution.redirectFrom) permanentRedirect(`/@${profile.handle}`);
-  const viewerId = await authenticateArchiveRequest();
   const isOwner = viewerId !== null && viewerId === profile.id;
 
   const admin = createAdminSupabaseClient();
@@ -71,7 +73,13 @@ export default async function ProfilePage({
   const feedCursor = decodeProfileFeedCursor(query.cursor);
   const feedRequest = { cursor: feedCursor, limit: PROFILE_FEED_PAGE_SIZE };
 
-  const initialFollowing = viewerId && !isOwner ? await followStore.isFollowing(viewerId, profile.id) : false;
+  const [initialFollowing, collectionsPage, followers, following, curatorPrefs] = await Promise.all([
+    viewerId && !isOwner ? followStore.isFollowing(viewerId, profile.id) : Promise.resolve(false),
+    profileStore.pageOwnedPublications(profile.id, feedRequest),
+    followStore.countFollowers(profile.id),
+    followStore.countFollowing(profile.id),
+    prefsStore.get(profile.id).catch(() => null),
+  ]);
   const viewer: Viewer = isOwner
     ? { kind: "owner", id: viewerId! }
     : initialFollowing
@@ -79,14 +87,7 @@ export default async function ProfilePage({
       : viewerId
         ? { kind: "signed-in", id: viewerId }
         : { kind: "anonymous" };
-
-  const [collectionsPage, collectionCount, followers, following, curatorPrefs] = await Promise.all([
-    profileStore.pageOwnedPublications(profile.id, feedRequest),
-    profileStore.countVisibleOwnedPublications(profile.id, viewer),
-    followStore.countFollowers(profile.id),
-    followStore.countFollowing(profile.id),
-    prefsStore.get(profile.id).catch(() => null),
-  ]);
+  const collectionCount = await profileStore.countVisibleOwnedPublications(profile.id, viewer);
 
   const inheritedTheme = curatorPrefs?.prefs
     ? { theme: curatorPrefs.prefs.theme, palette: curatorPrefs.prefs.palette }

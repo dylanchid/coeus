@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { parseArchiveSyncSnapshot, type ArchiveSyncSnapshot } from "../archive/archiveSync.ts";
+import { parseArchiveCollection, parseArchiveItem } from "../archive/archiveValidation.ts";
 import {
   derivePublicationSnapshot,
   filterFollowedCollections,
@@ -26,6 +26,29 @@ export { CollectionForbiddenError, CollectionNotFoundError, SlugExhaustedError }
 const MAX_SLUG_ATTEMPTS = 5;
 const UNIQUE_VIOLATION = "23505";
 const MAX_DISCOVER_PAGE_SIZE = 50;
+const IN_CHUNK_SIZE = 200;
+
+function extractItemCount(row: Record<string, unknown>): number {
+  const rel = row.collection_publication_items;
+  if (Array.isArray(rel) && rel.length > 0 && typeof rel[0] === "object" && rel[0] !== null) {
+    return Number((rel[0] as { count?: unknown }).count ?? 0);
+  }
+  return 0;
+}
+
+function toSummary(entry: Record<string, unknown>): CollectionPublicationSummary {
+  return {
+    id: String(entry.id),
+    slug: String(entry.slug),
+    name: String(entry.name),
+    description: String(entry.description ?? ""),
+    curatorNote: String(entry.curator_note ?? ""),
+    attribution: String(entry.attribution ?? ""),
+    publishedAt: String(entry.published_at),
+    updatedAt: String(entry.updated_at),
+    itemCount: extractItemCount(entry),
+  };
+}
 
 export interface CollectionPublicationStore {
   list(ownerId: string): Promise<CollectionPublication[]>;
@@ -70,6 +93,7 @@ export interface CollectionFollowStore {
    * remains: it is reachable by link, not a listing rule.
    */
   listFollowed(followerId: string): Promise<CollectionPublication[]>;
+  listFollowedSummaries?(followerId: string): Promise<CollectionPublicationSummary[]>;
 }
 
 function randomToken(): string {
@@ -144,7 +168,7 @@ export class SupabaseCollectionPublicationStore
     const boundedOffset = Math.max(Math.trunc(offset), 0);
     const { data, error } = await this.supabase
       .from("collection_publications")
-      .select("id,slug,name,description,curator_note,attribution,published_at,updated_at")
+      .select("id,slug,name,description,curator_note,attribution,published_at,updated_at,collection_publication_items(count)")
       .eq("visibility", "public")
       .is("unpublished_at", null)
       .order("published_at", { ascending: false })
@@ -155,26 +179,8 @@ export class SupabaseCollectionPublicationStore
     const rows = (data ?? []) as Record<string, unknown>[];
     const hasMore = rows.length > boundedLimit;
     const page = rows.slice(0, boundedLimit);
-    if (!page.length) return { items: [], hasMore: false };
-
-    const items = await this.collectionItems(page.map((entry) => String(entry.id)), "publication_id");
-    const counts = new Map<string, number>();
-    for (const item of items as { publication_id: string }[]) {
-      counts.set(item.publication_id, (counts.get(item.publication_id) ?? 0) + 1);
-    }
-
     return {
-      items: page.map((entry) => ({
-        id: String(entry.id),
-        slug: String(entry.slug),
-        name: String(entry.name),
-        description: String(entry.description ?? ""),
-        curatorNote: String(entry.curator_note ?? ""),
-        attribution: String(entry.attribution ?? ""),
-        publishedAt: String(entry.published_at),
-        updatedAt: String(entry.updated_at),
-        itemCount: counts.get(String(entry.id)) ?? 0,
-      })),
+      items: page.map(toSummary),
       hasMore,
     };
   }
@@ -183,41 +189,30 @@ export class SupabaseCollectionPublicationStore
     const name = sourceName.trim();
     if (!name) return [];
     const boundedLimit = Math.min(Math.max(Math.trunc(limit), 1), MAX_DISCOVER_PAGE_SIZE);
-    // Item rows are readable only for live public/unlisted publications; the
-    // second query re-applies visibility = 'public' so unlisted never leaks.
-    const { data: itemRows, error: itemError } = await this.supabase
-      .from("collection_publication_items")
-      .select("publication_id")
-      .eq("source_name", name)
-      .limit(500);
-    if (itemError) throw itemError;
-    const ids = [...new Set(((itemRows ?? []) as { publication_id: string }[]).map((row) => String(row.publication_id)))];
+    // Filter public + live publications that contain at least one item from
+    // `sourceName` via inner join so unlisted rows never consume a pre-filter cap.
+    const { data: matched, error: matchError } = await this.supabase
+      .from("collection_publications")
+      .select("id,collection_publication_items!inner(source_name)")
+      .eq("visibility", "public")
+      .is("unpublished_at", null)
+      .eq("collection_publication_items.source_name", name)
+      .order("published_at", { ascending: false })
+      .limit(boundedLimit);
+    if (matchError) throw matchError;
+    const ids = [...new Set(((matched ?? []) as { id: string }[]).map((row) => String(row.id)))];
     if (!ids.length) return [];
+
     const { data, error } = await this.supabase
       .from("collection_publications")
-      .select("id,slug,name,description,curator_note,attribution,published_at,updated_at")
+      .select("id,slug,name,description,curator_note,attribution,published_at,updated_at,collection_publication_items(count)")
       .in("id", ids)
       .eq("visibility", "public")
       .is("unpublished_at", null)
       .order("published_at", { ascending: false })
       .limit(boundedLimit);
     if (error) throw error;
-    const rows = (data ?? []) as Record<string, unknown>[];
-    const counts = new Map<string, number>();
-    for (const item of (await this.collectionItems(rows.map((row) => String(row.id)), "publication_id")) as { publication_id: string }[]) {
-      counts.set(item.publication_id, (counts.get(item.publication_id) ?? 0) + 1);
-    }
-    return rows.map((entry) => ({
-      id: String(entry.id),
-      slug: String(entry.slug),
-      name: String(entry.name),
-      description: String(entry.description ?? ""),
-      curatorNote: String(entry.curator_note ?? ""),
-      attribution: String(entry.attribution ?? ""),
-      publishedAt: String(entry.published_at),
-      updatedAt: String(entry.updated_at),
-      itemCount: counts.get(String(entry.id)) ?? 0,
-    }));
+    return ((data ?? []) as Record<string, unknown>[]).map(toSummary);
   }
 
   /**
@@ -242,13 +237,17 @@ export class SupabaseCollectionPublicationStore
     if (!rows.length) return [];
 
     const ownerIds = [...new Set(rows.map((row) => String(row.owner_id)))];
-    const { data: profiles, error: profileError } = await this.supabase
-      .from("profiles")
-      .select("id,handle")
-      .in("id", ownerIds);
-    if (profileError) throw profileError;
+    const handleRows: { id: string; handle: string }[] = [];
+    for (let start = 0; start < ownerIds.length; start += IN_CHUNK_SIZE) {
+      const { data: profiles, error: profileError } = await this.supabase
+        .from("profiles")
+        .select("id,handle")
+        .in("id", ownerIds.slice(start, start + IN_CHUNK_SIZE));
+      if (profileError) throw profileError;
+      handleRows.push(...((profiles ?? []) as { id: string; handle: string }[]));
+    }
     const handles = new Map(
-      ((profiles ?? []) as { id: string; handle: string }[]).map((profile) => [String(profile.id), String(profile.handle)]),
+      handleRows.map((profile) => [String(profile.id), String(profile.handle)]),
     );
 
     return rows.map((row) => ({
@@ -296,7 +295,7 @@ export class SupabaseCollectionPublicationStore
     if (error) throw error;
   }
 
-  async listFollowed(followerId: string): Promise<CollectionPublication[]> {
+  private async loadFollowedRows(followerId: string, selectColumns: string) {
     const follows = await readAllPages(
       (from, to) => this.supabase
         .from("collection_follows")
@@ -307,19 +306,19 @@ export class SupabaseCollectionPublicationStore
         .range(from, to)
     );
     const publicationIds = [...new Set((follows as { publication_id: string }[]).map((entry) => String(entry.publication_id)))];
-    if (!publicationIds.length) return [];
+    if (!publicationIds.length) return { publicationIds: [] as string[], rows: [] as Record<string, unknown>[] };
 
     const rows: Record<string, unknown>[] = [];
-    for (let start = 0; start < publicationIds.length; start += 1_000) {
+    for (let start = 0; start < publicationIds.length; start += IN_CHUNK_SIZE) {
       const { data: publications, error: publicationsError } = await this.supabase
         .from("collection_publications")
-        .select("*")
-        .in("id", publicationIds.slice(start, start + 1_000))
+        .select(selectColumns)
+        .in("id", publicationIds.slice(start, start + IN_CHUNK_SIZE))
         .is("unpublished_at", null);
       if (publicationsError) throw publicationsError;
-      rows.push(...((publications ?? []) as Record<string, unknown>[]));
+      rows.push(...((publications ?? []) as unknown as Record<string, unknown>[]));
     }
-    if (!rows.length) return [];
+    if (!rows.length) return { publicationIds, rows: [] as Record<string, unknown>[] };
 
     const annotated = rows.map((entry) => ({
       entry,
@@ -333,9 +332,14 @@ export class SupabaseCollectionPublicationStore
     )];
     const followedOwnerIds = await this.followedOwnerIds(followerId, ownerIdsNeedingFollow);
     const reachable = filterFollowedCollections(annotated, followerId, followedOwnerIds);
+    return { publicationIds, rows: reachable.map((row) => row.entry) };
+  }
+
+  async listFollowed(followerId: string): Promise<CollectionPublication[]> {
+    const { publicationIds, rows: reachable } = await this.loadFollowedRows(followerId, "*");
     if (!reachable.length) return [];
 
-    const items = await this.collectionItems(reachable.map((row) => String(row.entry.id)));
+    const items = await this.collectionItems(reachable.map((row) => String(row.id)));
     const itemsByPublication = new Map<string, Record<string, unknown>[]>();
     for (const item of items) {
       const key = String(item.publication_id);
@@ -345,11 +349,24 @@ export class SupabaseCollectionPublicationStore
     }
 
     // Preserve most-recently-followed-first order rather than the publications query's own ordering.
-    const byId = new Map(reachable.map((row) => [String(row.entry.id), row.entry]));
+    const byId = new Map(reachable.map((row) => [String(row.id), row]));
     return publicationIds
       .map((id) => byId.get(id))
       .filter((entry): entry is Record<string, unknown> => Boolean(entry))
       .map((entry) => toPublication(entry, itemsByPublication.get(String(entry.id)) ?? []));
+  }
+
+  async listFollowedSummaries(followerId: string): Promise<CollectionPublicationSummary[]> {
+    const { publicationIds, rows: reachable } = await this.loadFollowedRows(
+      followerId,
+      "id,owner_id,visibility,slug,name,description,curator_note,attribution,published_at,updated_at,collection_publication_items(count)"
+    );
+    if (!reachable.length) return [];
+    const byId = new Map(reachable.map((row) => [String(row.id), row]));
+    return publicationIds
+      .map((id) => byId.get(id))
+      .filter((entry): entry is Record<string, unknown> => Boolean(entry))
+      .map(toSummary);
   }
 
   async list(ownerId: string): Promise<CollectionPublication[]> {
@@ -375,14 +392,32 @@ export class SupabaseCollectionPublicationStore
   }
 
   async publish(ownerId: string, request: PublishCollectionRequest): Promise<CollectionPublication> {
-    const { archiveId, snapshot } = await this.currentSnapshot(ownerId);
-    const collection = snapshot.archive.collections.find((candidate) => candidate.id === request.collectionLocalId);
-    if (!collection) throw new CollectionNotFoundError("Collection not found");
+    const { data: target, error: targetError } = await this.supabase
+      .rpc("get_archive_collection", {
+        p_owner_id: ownerId,
+        p_collection_local_id: request.collectionLocalId,
+      })
+      .maybeSingle();
+    if (targetError) throw targetError;
+    if (!target) throw new CollectionNotFoundError("Collection not found");
+
+    const row = target as { archive_id: string; collection: unknown; items: unknown };
+    const parsedCollection = parseArchiveCollection(row.collection);
+    if (!parsedCollection.ok) throw new Error(`Stored archive collection is corrupt: ${parsedCollection.error}`);
+    const rawItems = Array.isArray(row.items) ? row.items : [];
+    const parsedItems = rawItems.map((entry, idx) => {
+      const parsed = parseArchiveItem(entry);
+      if (!parsed.ok) throw new Error(`Stored archive item[${idx}] is corrupt: ${parsed.error}`);
+      return parsed.value;
+    });
+
+    const archiveId = String(row.archive_id);
+    const collection = parsedCollection.value;
 
     const base = proposeSlug(collection.name);
     let candidateSlug = base;
     for (let attempt = 0; attempt < MAX_SLUG_ATTEMPTS; attempt += 1) {
-      const derived = derivePublicationSnapshot(collection, snapshot.archive.items, {
+      const derived = derivePublicationSnapshot(collection, parsedItems, {
         visibility: request.visibility,
         slug: candidateSlug,
         curatorNote: request.curatorNote,
@@ -444,8 +479,8 @@ export class SupabaseCollectionPublicationStore
   /** Page item rows and split large IN lists so neither PostgREST limit truncates an archive. */
   private async collectionItems(publicationIds: string[], columns = "*"): Promise<Record<string, unknown>[]> {
     const items: Record<string, unknown>[] = [];
-    for (let start = 0; start < publicationIds.length; start += 500) {
-      const ids = publicationIds.slice(start, start + 500);
+    for (let start = 0; start < publicationIds.length; start += IN_CHUNK_SIZE) {
+      const ids = publicationIds.slice(start, start + IN_CHUNK_SIZE);
       const page = await readAllPages((from, to) => this.supabase
         .from("collection_publication_items")
         .select(columns)
@@ -471,39 +506,24 @@ export class SupabaseCollectionPublicationStore
   /** Profile-follow edges from `followerId` onto the given owners. Empty `ownerIds` skips the query. */
   private async followedOwnerIds(followerId: string, ownerIds: string[]): Promise<Set<string>> {
     if (!ownerIds.length) return new Set();
-    const { data, error } = await this.supabase
-      .from("profile_follows")
-      .select("followee_id")
-      .eq("follower_id", followerId)
-      .in("followee_id", ownerIds);
-    if (error) throw error;
-    return new Set((data ?? []).map((row) => String((row as { followee_id: string }).followee_id)));
+    const followed = new Set<string>();
+    for (let start = 0; start < ownerIds.length; start += IN_CHUNK_SIZE) {
+      const { data, error } = await this.supabase
+        .from("profile_follows")
+        .select("followee_id")
+        .eq("follower_id", followerId)
+        .in("followee_id", ownerIds.slice(start, start + IN_CHUNK_SIZE));
+      if (error) throw error;
+      for (const row of (data ?? []) as { followee_id: string }[]) {
+        followed.add(String(row.followee_id));
+      }
+    }
+    return followed;
   }
 
   private async archiveId(ownerId: string): Promise<string | null> {
     const { data, error } = await this.supabase.from("archives").select("id").eq("owner_id", ownerId).maybeSingle();
     if (error) throw error;
     return data ? String((data as { id: string }).id) : null;
-  }
-
-  private async currentSnapshot(ownerId: string): Promise<{ archiveId: string; snapshot: ArchiveSyncSnapshot }> {
-    const { data: archive, error: archiveError } = await this.supabase
-      .from("archives")
-      .select("id,current_revision")
-      .eq("owner_id", ownerId)
-      .maybeSingle();
-    if (archiveError) throw archiveError;
-    if (!archive) throw new CollectionNotFoundError("Archive not found");
-    const { id, current_revision: currentRevision } = archive as { id: string; current_revision: number };
-    const { data: revision, error: revisionError } = await this.supabase
-      .from("archive_revisions")
-      .select("snapshot")
-      .eq("archive_id", id)
-      .eq("revision", currentRevision)
-      .single();
-    if (revisionError) throw revisionError;
-    const parsed = parseArchiveSyncSnapshot((revision as { snapshot: unknown }).snapshot);
-    if (!parsed.ok) throw new Error(`Stored archive is corrupt: ${parsed.error}`);
-    return { archiveId: id, snapshot: parsed.value };
   }
 }

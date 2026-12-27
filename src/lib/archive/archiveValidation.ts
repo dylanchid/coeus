@@ -83,6 +83,16 @@ function socialPost(value: unknown): { value: SocialPost; migrated: boolean } | 
   return { value: { ...item, audience } as unknown as SocialPost, migrated: audience !== raw };
 }
 
+export function parseArchiveItem(value: unknown): { ok: true; value: ArchiveItem } | { ok: false; error: string } {
+  const parsed = archiveItem(value);
+  return parsed ? { ok: true, value: parsed } : { ok: false, error: "Invalid archive item" };
+}
+
+export function parseArchiveCollection(value: unknown): { ok: true; value: ArchiveCollection } | { ok: false; error: string } {
+  const parsed = collection(value);
+  return parsed ? { ok: true, value: parsed.value } : { ok: false, error: "Invalid archive collection" };
+}
+
 /** Validate persisted data and migrate the two legacy v1 omissions. */
 export function migrateArchiveData(value: unknown): ArchiveMigrationResult {
   const data = record(value);

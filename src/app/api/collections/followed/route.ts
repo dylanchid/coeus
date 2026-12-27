@@ -5,12 +5,12 @@ import { instrument, newCorrelationId } from "@/lib/serverLog";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(): Promise<Response> {
+export async function GET(request: Request): Promise<Response> {
   return instrument(
     { route: "collections.followed", operation: "handleListFollowed", correlationId: newCorrelationId() },
     () => handleListFollowed({
-    authenticate: authenticateArchiveRequest,
-    store: new SupabaseCollectionPublicationStore(createAdminSupabaseClient()),
-  }),
+      authenticate: authenticateArchiveRequest,
+      store: new SupabaseCollectionPublicationStore(createAdminSupabaseClient()),
+    }, request),
   );
 }

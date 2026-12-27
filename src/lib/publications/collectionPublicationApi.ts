@@ -185,10 +185,20 @@ export async function handleUnfollowCollection(
   }
 }
 
-export async function handleListFollowed(dependencies: CollectionFollowApiDependencies): Promise<Response> {
+export async function handleListFollowed(
+  dependencies: CollectionFollowApiDependencies,
+  request?: Request
+): Promise<Response> {
   const userId = await owner(dependencies);
   if (userId instanceof Response) return userId;
+  const summaryOnly = request ? new URL(request.url).searchParams.get("summary") === "1" : false;
   try {
+    if (summaryOnly && dependencies.store.listFollowedSummaries) {
+      return Response.json(
+        { publications: await dependencies.store.listFollowedSummaries(userId) },
+        { headers: headers() }
+      );
+    }
     return Response.json({ publications: await dependencies.store.listFollowed(userId) }, { headers: headers() });
   } catch {
     return errorResponse("Followed collections are unavailable", 503);

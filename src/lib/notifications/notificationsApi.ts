@@ -36,7 +36,13 @@ export async function handleListNotifications(
 ): Promise<Response> {
   const recipientId = await actor(dependencies);
   if (recipientId instanceof Response) return recipientId;
+  const url = new URL(request.url);
+  const countOnly = url.searchParams.get("countOnly") === "1";
   try {
+    if (countOnly) {
+      const unreadCount = await dependencies.store.unreadCount(recipientId);
+      return Response.json({ unreadCount }, { headers: headers() });
+    }
     const page: NotificationPage = await dependencies.store.list(recipientId, listRequest(request));
     return Response.json({ notifications: page.items, nextCursor: page.nextCursor, hasMore: page.hasMore, unreadCount: page.unreadCount }, { headers: headers() });
   } catch {

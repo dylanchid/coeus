@@ -5,12 +5,12 @@ import { authenticateArchiveRequest, createAdminSupabaseClient } from "@/lib/sup
 
 export const dynamic = "force-dynamic";
 
-export async function GET(): Promise<Response> {
+export async function GET(request: Request): Promise<Response> {
   return instrument(
     { route: "archive", operation: "handleArchiveGet", correlationId: newCorrelationId() },
     () => handleArchiveGet({
       authenticate: authenticateArchiveRequest,
       store: new SupabaseArchiveSyncStore(createAdminSupabaseClient()),
-    })
+    }, request)
   );
 }

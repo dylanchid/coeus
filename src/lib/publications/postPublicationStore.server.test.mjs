@@ -20,6 +20,7 @@ function fakeSupabase(rowsByTable) {
       const builder = {
         select: () => builder,
         eq: (column, value) => (q.filters.push(["eq", column, value]), builder),
+        in: (column, values) => (q.filters.push(["in", column, values]), builder),
         order: (column, options) => {
           const entry = { column, ...options };
           q.orders.push(entry);
@@ -31,7 +32,9 @@ function fakeSupabase(rowsByTable) {
         then: (resolve, reject) => {
           calls.push(q);
           let rows = (rowsByTable[table] ?? []).filter((row) =>
-            q.filters.every(([, column, value]) => row[column] === value),
+            q.filters.every(([op, column, value]) =>
+              op === "in" ? value.includes(row[column]) : row[column] === value
+            ),
           );
           if (q.or) rows = rows.filter((row) => matchesKeysetOr(q.or, row));
           // Emulate `.order(col desc)` chains so the fake honours row order.
@@ -181,4 +184,15 @@ test("listByAuthor only returns the requested author's rows", async () => {
   const posts = await store.listByAuthor("author");
 
   assert.equal(posts.length, 2);
+});
+
+test("pageByAuthor pushes visibility filtering into the query for non-owners (F-40)", async () => {
+  const supabase = fakeSupabase({ posts: pagePostRows(5) });
+  const store = new SupabasePostPublicationStore(supabase);
+
+  await store.pageByAuthor("author", { cursor: null, limit: 10 }, { kind: "anonymous" });
+  assert.ok(supabase.calls[0].filters.some((f) => f[0] === "eq" && f[1] === "visibility" && f[2] === "public"));
+
+  await store.pageByAuthor("author", { cursor: null, limit: 10 }, { kind: "follower", id: "viewer-1" });
+  assert.ok(supabase.calls[1].filters.some((f) => f[0] === "in" && f[1] === "visibility"));
 });

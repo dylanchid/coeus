@@ -64,7 +64,7 @@ function canonicalCollectionUrl(slug: string): string {
  * followers cost one JWT check plus, for a signed-in non-owner, one
  * profile_follows lookup — the same Viewer resolution the profile page does.
  */
-async function canReadPublication(publication: CollectionPublication): Promise<boolean> {
+const canReadPublication = cache(async (publication: CollectionPublication): Promise<boolean> => {
   if (publication.visibility === "public" || publication.visibility === "unlisted") return true;
   const viewerId = await authenticateArchiveRequest();
   let viewer: Viewer = viewerId ? { kind: "signed-in", id: viewerId } : { kind: "anonymous" };
@@ -78,7 +78,7 @@ async function canReadPublication(publication: CollectionPublication): Promise<b
     if (follows) viewer = { kind: "follower", id: viewerId };
   }
   return canSee(publication.visibility, viewer);
-}
+});
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;

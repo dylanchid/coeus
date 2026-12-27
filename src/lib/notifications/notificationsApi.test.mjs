@@ -44,6 +44,19 @@ test("notification GET requires authentication and returns a private page", asyn
   assert.equal(response.headers.get("cache-control"), "private, no-store, max-age=0");
 });
 
+test("notification GET ?countOnly=1 returns unreadCount without calling list()", async () => {
+  const store = new MemoryNotificationStore();
+  let listCalled = false;
+  store.list = async () => { listCalled = true; throw new Error("should not list"); };
+  const response = await handleListNotifications(
+    new Request("http://localhost/api/notifications?countOnly=1"),
+    dependencies(store),
+  );
+  assert.equal(response.status, 200);
+  assert.equal(listCalled, false);
+  assert.deepEqual(await response.json(), { unreadCount: 1 });
+});
+
 test("notification GET maps store failures to 503", async () => {
   const store = new MemoryNotificationStore();
   store.list = async () => { throw new Error("db down"); };

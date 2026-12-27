@@ -18,7 +18,7 @@ export async function GET(request: Request): Promise<Response> {
     },
     database: async () => {
       const supabase = createAdminSupabaseClient();
-      const { error } = await supabase.from("archives").select("id", { head: true, count: "exact" }).limit(1);
+      const { error } = await supabase.from("archives").select("id").limit(1);
       if (error) throw new Error(error.message);
     },
   });

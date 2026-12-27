@@ -90,7 +90,10 @@ export class SupabaseNotificationStore implements NotificationStore {
     const rows = (data ?? []) as unknown as NotificationRow[];
     const hasMore = rows.length > limit;
     const pageRows = rows.slice(0, limit);
-    const targets = await this.resolveTargets(recipientId, pageRows);
+    const [targets, unreadCount] = await Promise.all([
+      this.resolveTargets(recipientId, pageRows),
+      this.unreadCount(recipientId),
+    ]);
     const items: NotificationItem[] = pageRows.map((row) => {
       const actor = Array.isArray(row.actor) ? row.actor[0] ?? null : row.actor;
       return {
@@ -111,7 +114,7 @@ export class SupabaseNotificationStore implements NotificationStore {
       items,
       hasMore,
       nextCursor: hasMore && last ? encodeNotificationCursor({ ts: last.created_at, id: last.id }) : null,
-      unreadCount: await this.unreadCount(recipientId),
+      unreadCount,
     };
   }
 
@@ -142,22 +145,24 @@ export class SupabaseNotificationStore implements NotificationStore {
     const collections = new Map<string, CollectionRow>();
     const posts = new Map<string, PostRow>();
 
-    if (collectionIds.length) {
-      const { data, error } = await this.supabase
-        .from("collection_publications")
-        .select("id,slug,name,owner_id,visibility,unpublished_at")
-        .in("id", collectionIds);
-      if (error) throw error;
-      for (const row of (data ?? []) as CollectionRow[]) collections.set(row.id, row);
-    }
-    if (postIds.length) {
-      const { data, error } = await this.supabase
-        .from("posts")
-        .select("id,title,author_id,visibility")
-        .in("id", postIds);
-      if (error) throw error;
-      for (const row of (data ?? []) as PostRow[]) posts.set(row.id, row);
-    }
+    const [collectionRes, postRes] = await Promise.all([
+      collectionIds.length
+        ? this.supabase
+            .from("collection_publications")
+            .select("id,slug,name,owner_id,visibility,unpublished_at")
+            .in("id", collectionIds)
+        : Promise.resolve({ data: [], error: null }),
+      postIds.length
+        ? this.supabase
+            .from("posts")
+            .select("id,title,author_id,visibility")
+            .in("id", postIds)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (collectionRes.error) throw collectionRes.error;
+    if (postRes.error) throw postRes.error;
+    for (const row of (collectionRes.data ?? []) as CollectionRow[]) collections.set(row.id, row);
+    for (const row of (postRes.data ?? []) as PostRow[]) posts.set(row.id, row);
 
     const ownerIds = [
       ...collections.values().map((row) => row.owner_id),

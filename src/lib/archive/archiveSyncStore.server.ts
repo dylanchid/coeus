@@ -45,6 +45,7 @@ export interface SyncBudgetDecision {
 
 export interface ArchiveSyncStore {
   getOrCreate(ownerId: string): Promise<StoredArchive>;
+  getCurrentRevision?(ownerId: string): Promise<number | null>;
   sync(ownerId: string, batch: ArchiveSyncBatch): Promise<StoredArchive & ArchiveSyncResult>;
   /** Durable, cross-instance per-account sync rate limit. Consumes one unit; returns whether the request may proceed. */
   consumeSyncBudget(ownerId: string): Promise<SyncBudgetDecision>;
@@ -102,6 +103,17 @@ export class SupabaseArchiveSyncStore implements ArchiveSyncStore {
       .single();
     if (revisionError) throw revisionError;
     return checkedSnapshot((revision as unknown as { snapshot: unknown }).snapshot);
+  }
+
+  async getCurrentRevision(ownerId: string): Promise<number | null> {
+    const { data, error } = await this.supabase
+      .from("archives")
+      .select("current_revision")
+      .eq("owner_id", ownerId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return null;
+    return Number((data as { current_revision: number }).current_revision);
   }
 
   async getOrCreate(ownerId: string): Promise<StoredArchive> {
