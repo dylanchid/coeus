@@ -6,7 +6,6 @@ import Link from "next/link";
 import type { ArchiveCollection, ArchiveData, ArchiveItem, ArchiveState } from "@/lib/archive";
 import { itemToMarkdown } from "@/lib/archive/archiveExport";
 import { ExternalLinkHint } from "./ExternalLinkHint";
-import { PostPublishPanel, type PublishedPost } from "./PostPublishPanel";
 import type { ArchiveFilter, ArchiveSort } from "./useArchiveFilters";
 
 const FILTERS: ArchiveFilter[] = ["all", "unread", "starred", "annotated"];
@@ -23,7 +22,7 @@ function relativeDate(iso: string): string {
 }
 
 /** Search controls and saved-item cards; mutations are injected by ArchiveApp. */
-export function ArchiveList({ data, query, setQuery, filter, setFilter, sort, setSort, counts, visible, patchItem, recoveryBusy, captureContent, onNotice, shareNotice, showPostPanels, postsByItem, selectMode, setSelectMode, selectedIds, onToggleSelected, onSelectAllVisible, bulkTargetCollectionId, setBulkTargetCollectionId, onBulkAddToCollection }: {
+export function ArchiveList({ data, query, setQuery, filter, setFilter, sort, setSort, counts, visible, patchItem, recoveryBusy, captureContent, onNotice, shareNotice, selectMode, setSelectMode, selectedIds, onToggleSelected, onSelectAllVisible, bulkTargetCollectionId, setBulkTargetCollectionId, onBulkAddToCollection }: {
   data: ArchiveData;
   query: string;
   setQuery: (value: string) => void;
@@ -38,8 +37,6 @@ export function ArchiveList({ data, query, setQuery, filter, setFilter, sort, se
   captureContent: (itemId: string) => Promise<void>;
   onNotice: (message: string) => void;
   shareNotice: string;
-  showPostPanels: boolean;
-  postsByItem: ReadonlyMap<string, PublishedPost>;
   selectMode?: boolean;
   setSelectMode?: (value: boolean) => void;
   selectedIds?: ReadonlySet<string>;
@@ -57,7 +54,6 @@ export function ArchiveList({ data, query, setQuery, filter, setFilter, sort, se
   const bulkCollection = bulkTargetCollectionId ?? "";
   const setBulkCollection = setBulkTargetCollectionId ?? (() => undefined);
   const bulkAdd = onBulkAddToCollection ?? (() => undefined);
-  const [postPanelItemId, setPostPanelItemId] = useState<string | null>(null);
   const [openDetails, setOpenDetails] = useState<Record<string, { note: boolean; organize: boolean }>>({});
   const itemPositions = useMemo(
     () => new Map(data.items.map((item, index) => [item.id, index + 1])),
@@ -79,12 +75,12 @@ export function ArchiveList({ data, query, setQuery, filter, setFilter, sort, se
   const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
   const rangeExtractor = useCallback((range: Range) => {
     const indexes = new Set(defaultRangeExtractor(range));
-    for (const id of [focusedItemId, postPanelItemId]) {
-      const index = id ? visible.findIndex((item) => item.id === id) : -1;
+    if (focusedItemId) {
+      const index = visible.findIndex((item) => item.id === focusedItemId);
       if (index >= 0) indexes.add(index);
     }
     return [...indexes].sort((a, b) => a - b);
-  }, [visible, focusedItemId, postPanelItemId]);
+  }, [visible, focusedItemId]);
   const virtualizer = useWindowVirtualizer({
     count: visible.length,
     estimateSize: () => ESTIMATED_ROW_HEIGHT,
@@ -138,12 +134,12 @@ export function ArchiveList({ data, query, setQuery, filter, setFilter, sort, se
     >{virtualizer.getVirtualItems().map((row) => {
       const item = visible[row.index];
       if (!item) return null;
-      return <ArchiveListItem key={item.id} item={item} measureRef={virtualizer.measureElement} rowIndex={row.index} rowCount={visible.length} rowStart={row.start - virtualizer.options.scrollMargin} itemPosition={itemPositions.get(item.id) ?? 0} collections={data.collections} patchItem={patchItem} recoveryBusy={recoveryBusy} captureContent={captureContent} onNotice={onNotice} showPostPanels={showPostPanels} postPanelItemId={postPanelItemId} setPostPanelItemId={setPostPanelItemId} post={postsByItem.get(item.id) ?? null} noteOpen={openDetails[item.id]?.note ?? false} organizeOpen={openDetails[item.id]?.organize ?? false} onDetailToggle={(detail, open) => setDetailOpen(item.id, detail, open)} selectMode={selectionEnabled} selected={selected.has(item.id)} onToggleSelected={() => toggleSelected(item.id)} />;
+      return <ArchiveListItem key={item.id} item={item} measureRef={virtualizer.measureElement} rowIndex={row.index} rowCount={visible.length} rowStart={row.start - virtualizer.options.scrollMargin} itemPosition={itemPositions.get(item.id) ?? 0} collections={data.collections} patchItem={patchItem} recoveryBusy={recoveryBusy} captureContent={captureContent} onNotice={onNotice} noteOpen={openDetails[item.id]?.note ?? false} organizeOpen={openDetails[item.id]?.organize ?? false} onDetailToggle={(detail, open) => setDetailOpen(item.id, detail, open)} selectMode={selectionEnabled} selected={selected.has(item.id)} onToggleSelected={() => toggleSelected(item.id)} />;
     })}</ol> : data.items.length === 0 ? <div className="archive-empty"><span aria-hidden="true">◇</span><p>Nothing saved yet.</p><small>Use <strong>+ Save</strong> on any article in the <Link href="/">Reader</Link>. Saved items land here with their source, ready for notes, tags, and collections you can publish.</small></div> : <div className="archive-empty"><span aria-hidden="true">◇</span>{query || filter !== "all" ? <><p>No saved items found.</p><small>Try a broader search or another filter.</small></> : <><p>This collection is empty.</p><small>Open <strong>Organize</strong> on any saved item and choose this collection to add it.</small></>}{query || filter !== "all" ? <button type="button" onClick={() => { setQuery(""); setFilter("all"); }}>Clear search and filters</button> : null}</div>}
   </section>;
 }
 
-function ArchiveListItem({ item, measureRef, rowIndex, rowCount, rowStart, itemPosition, collections, patchItem, recoveryBusy, captureContent, onNotice, showPostPanels, postPanelItemId, setPostPanelItemId, post, noteOpen, organizeOpen, onDetailToggle, selectMode, selected, onToggleSelected }: {
+function ArchiveListItem({ item, measureRef, rowIndex, rowCount, rowStart, itemPosition, collections, patchItem, recoveryBusy, captureContent, onNotice, noteOpen, organizeOpen, onDetailToggle, selectMode, selected, onToggleSelected }: {
   item: ArchiveItem;
   measureRef: (element: HTMLElement | null) => void;
   rowIndex: number;
@@ -155,10 +151,6 @@ function ArchiveListItem({ item, measureRef, rowIndex, rowCount, rowStart, itemP
   recoveryBusy: boolean;
   captureContent: (itemId: string) => Promise<void>;
   onNotice: (message: string) => void;
-  showPostPanels: boolean;
-  postPanelItemId: string | null;
-  setPostPanelItemId: (itemId: string | null) => void;
-  post: PublishedPost | null;
   noteOpen: boolean;
   organizeOpen: boolean;
   onDetailToggle: (detail: "note" | "organize", open: boolean) => void;
@@ -166,5 +158,5 @@ function ArchiveListItem({ item, measureRef, rowIndex, rowCount, rowStart, itemP
   selected: boolean;
   onToggleSelected: () => void;
 }) {
-  return <li ref={measureRef} data-index={rowIndex} data-item-id={item.id} aria-setsize={rowCount} aria-posinset={rowIndex + 1} style={{ position: "absolute", top: 0, left: 0, width: "100%", transform: `translateY(${rowStart}px)` }} className={`archive-item is-${item.state}${selected ? " is-selected" : ""}`}>{selectMode ? <label className="archive-item-select"><input type="checkbox" checked={selected} onChange={onToggleSelected} aria-label={`Select ${item.title}`} /></label> : null}<div className="archive-item-index" aria-hidden="true"><span>{String(itemPosition).padStart(2, "0")}</span>{item.state === "unread" ? <i /> : null}</div><article><header className="archive-item-header"><div className="archive-item-meta"><span className="archive-source">{item.sourceName}</span><span>{item.topic}</span><span>Saved {relativeDate(item.savedAt)}</span></div><button className="archive-star" type="button" aria-label={item.starred ? `Unstar ${item.title}` : `Star ${item.title}`} aria-pressed={item.starred} onClick={() => patchItem(item.id, { starred: !item.starred })}><span aria-hidden="true">{item.starred ? "★" : "☆"}</span></button></header><h2><a href={item.url} target="_blank" rel="noreferrer">{item.title}<span className="archive-external" aria-hidden="true">↗</span><ExternalLinkHint /></a></h2>{item.summary ? <p className="archive-summary">{item.summary}</p> : null}{item.note ? <blockquote><span>Your note</span>{item.note}</blockquote> : null}{item.tags.length ? <div className="archive-tags" aria-label="Tags">{item.tags.map((tag) => <span key={tag}>#{tag}</span>)}</div> : null}<div className="archive-item-actions"><label className="archive-state"><span className="visually-hidden">Reading state for {item.title}</span><i className={`archive-state-dot is-${item.state}`} aria-hidden="true" /><select value={item.state} onChange={(event) => patchItem(item.id, { state: event.target.value as ArchiveState })}><option value="unread">Unread</option><option value="read">Read</option><option value="kept">Kept</option></select></label><details className="archive-note-editor" open={noteOpen} onToggle={(event) => onDetailToggle("note", event.currentTarget.open)}><summary>{item.note ? "Edit note" : "Add a note"}</summary><label><span>Why this matters</span><textarea key={item.note} defaultValue={item.note} placeholder="Capture the idea, connection, or question you want to return to…" onBlur={(event) => patchItem(item.id, { note: event.target.value.trim() })} /></label></details><details className="archive-item-tools" open={organizeOpen} onToggle={(event) => onDetailToggle("organize", event.currentTarget.open)}><summary>Organize</summary><div><label><span>Collection</span><select aria-label={`Collection for ${item.title}`} value={item.collectionIds[0] ?? ""} onChange={(event) => patchItem(item.id, { collectionIds: event.target.value ? [event.target.value] : [] })}><option value="">No collection</option>{organizeOpen ? collections.map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>) : null}</select></label><button type="button" onClick={() => void navigator.clipboard.writeText(itemToMarkdown(item)).then(() => onNotice("Markdown clip copied"))}>Copy Markdown</button><button type="button" disabled={recoveryBusy} onClick={() => void captureContent(item.id)}>Capture private copy</button></div></details>{showPostPanels ? postPanelItemId === item.id ? <PostPublishPanel key={item.id} itemLocalId={item.id} initialPost={post} /> : <button type="button" onClick={() => setPostPanelItemId(item.id)}>{post ? "Edit published post" : "Publish as post"}</button> : null}</div></article></li>;
+  return <li ref={measureRef} data-index={rowIndex} data-item-id={item.id} aria-setsize={rowCount} aria-posinset={rowIndex + 1} style={{ position: "absolute", top: 0, left: 0, width: "100%", transform: `translateY(${rowStart}px)` }} className={`archive-item is-${item.state}${selected ? " is-selected" : ""}`}>{selectMode ? <label className="archive-item-select"><input type="checkbox" checked={selected} onChange={onToggleSelected} aria-label={`Select ${item.title}`} /></label> : null}<div className="archive-item-index" aria-hidden="true"><span>{String(itemPosition).padStart(2, "0")}</span>{item.state === "unread" ? <i /> : null}</div><article><header className="archive-item-header"><div className="archive-item-meta"><span className="archive-source">{item.sourceName}</span><span>{item.topic}</span><span>Saved {relativeDate(item.savedAt)}</span></div><button className="archive-star" type="button" aria-label={item.starred ? `Unstar ${item.title}` : `Star ${item.title}`} aria-pressed={item.starred} onClick={() => patchItem(item.id, { starred: !item.starred })}><span aria-hidden="true">{item.starred ? "★" : "☆"}</span></button></header><h2><a href={item.url} target="_blank" rel="noreferrer">{item.title}<span className="archive-external" aria-hidden="true">↗</span><ExternalLinkHint /></a></h2>{item.summary ? <p className="archive-summary">{item.summary}</p> : null}{item.note ? <blockquote><span>Your note</span>{item.note}</blockquote> : null}{item.tags.length ? <div className="archive-tags" aria-label="Tags">{item.tags.map((tag) => <span key={tag}>#{tag}</span>)}</div> : null}<div className="archive-item-actions"><label className="archive-state"><span className="visually-hidden">Reading state for {item.title}</span><i className={`archive-state-dot is-${item.state}`} aria-hidden="true" /><select value={item.state} onChange={(event) => patchItem(item.id, { state: event.target.value as ArchiveState })}><option value="unread">Unread</option><option value="read">Read</option><option value="kept">Kept</option></select></label><details className="archive-note-editor" open={noteOpen} onToggle={(event) => onDetailToggle("note", event.currentTarget.open)}><summary>{item.note ? "Edit note" : "Add a note"}</summary><label><span>Why this matters</span><textarea key={item.note} defaultValue={item.note} placeholder="Capture the idea, connection, or question you want to return to…" onBlur={(event) => patchItem(item.id, { note: event.target.value.trim() })} /></label></details><details className="archive-item-tools" open={organizeOpen} onToggle={(event) => onDetailToggle("organize", event.currentTarget.open)}><summary>Organize</summary><div><label><span>Collection</span><select aria-label={`Collection for ${item.title}`} value={item.collectionIds[0] ?? ""} onChange={(event) => patchItem(item.id, { collectionIds: event.target.value ? [event.target.value] : [] })}><option value="">No collection</option>{organizeOpen ? collections.map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>) : null}</select></label><button type="button" onClick={() => void navigator.clipboard.writeText(itemToMarkdown(item)).then(() => onNotice("Markdown clip copied"))}>Copy Markdown</button><button type="button" disabled={recoveryBusy} onClick={() => void captureContent(item.id)}>Capture private copy</button></div></details></div></article></li>;
 }

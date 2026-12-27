@@ -8,14 +8,10 @@ import { FOCUS_HEADER_SEARCH_EVENT } from "@/components/HeaderSearch";
 export function useSearchField({
   prefs,
   onSearchChange,
-  closeSlash,
-  slashOpen,
   refresh,
 }: {
   prefs: UserPrefs | null;
   onSearchChange: (value: string) => void;
-  closeSlash: () => void;
-  slashOpen: boolean;
   refresh: () => void;
 }) {
   const [search, setSearch] = useState("");
@@ -52,14 +48,12 @@ export function useSearchField({
   }, [onSearchChange]);
 
   const focusSearch = useCallback(() => {
-    closeSlash();
     window.dispatchEvent(new CustomEvent(FOCUS_HEADER_SEARCH_EVENT, { detail: { command: false } }));
-  }, [closeSlash]);
+  }, []);
 
   // The global header owns `/` and ⌘K. Reader keeps `?` and refresh.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (slashOpen) return;
       const el = event.target as HTMLElement | null;
       if (!el) return;
       const tag = el.tagName;
@@ -76,7 +70,7 @@ export function useSearchField({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [slashOpen, focusSearch, refresh]);
+  }, [focusSearch, refresh]);
 
   return { deferredSearch, changeSearch, focusSearch };
 }

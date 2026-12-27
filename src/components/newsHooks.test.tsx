@@ -45,14 +45,11 @@ test("Reader search hydrates once, focuses header search on ?, and ignores short
   const queries: string[] = [];
   const focusRequests: boolean[] = [];
   let refreshes = 0;
-  let closes = 0;
   const onFocus = (event: Event) => focusRequests.push((event as CustomEvent<{ command: boolean }>).detail.command);
   window.addEventListener(FOCUS_HEADER_SEARCH_EVENT, onFocus);
   const props = {
     prefs: { ...DEFAULT_PREFS, lastSearch: "saved" },
     onSearchChange: (value: string) => queries.push(value),
-    closeSlash: () => { closes++; },
-    slashOpen: false,
     refresh: () => { refreshes++; },
   };
   const { result, rerender } = renderHook(({ value }) => useSearchField({ ...props, prefs: value }), {
@@ -63,11 +60,10 @@ test("Reader search hydrates once, focuses header search on ?, and ignores short
   assert.equal(result.current.deferredSearch, "saved");
   act(() => result.current.changeSearch("edited"));
   await waitFor(() => assert.equal(result.current.deferredSearch, "edited"));
-  assert.deepEqual(queries, ["edited"]);
+  await waitFor(() => assert.deepEqual(queries, ["edited"]));
 
   fireEvent.keyDown(window, { key: "?" });
   assert.deepEqual(focusRequests, [false]);
-  assert.equal(closes, 1);
   const input = document.createElement("input");
   document.body.append(input);
   fireEvent.keyDown(input, { key: "r" });

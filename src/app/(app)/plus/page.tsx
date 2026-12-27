@@ -12,13 +12,13 @@ export const metadata: Metadata = pageMetadata({
 export default function PlusPage() {
   return (
     <AppShell section="account">
-      <main className="notifications-page">
+      <div className="notifications-page">
         <header className="notifications-heading">
           <p className="notifications-kicker">Coeus+</p>
           <h1>Try+</h1>
           <p>Coeus stays free to read, save, and share. Plus plans are coming soon.</p>
         </header>
-      </main>
+      </div>
     </AppShell>
   );
 }

@@ -38,7 +38,6 @@ const React = await import("react");
 const { useState } = React;
 const { act, cleanup, fireEvent, render, screen, waitFor } = await import("@testing-library/react");
 const { DEFAULT_PREFS } = await import("@/lib/prefs");
-const { SlashMenu } = await import("./SlashMenu");
 const { SettingsPanel } = await import("./SettingsPanel");
 const { AppProviders, useArchive } = await import("./AppProviders");
 const { ShareSheet } = await import("./ShareSheet");
@@ -87,18 +86,6 @@ function stubDestinations(destinations: unknown[], deliveries: Record<string, un
   }) as typeof fetch;
 }
 
-function slashContext(overrides: Record<string, unknown> = {}) {
-  return {
-    prefs: DEFAULT_PREFS,
-    currentSection: "reader",
-    onPrefs: () => undefined,
-    onOpenSettings: () => undefined,
-    onExportPrefs: () => undefined,
-    onNavigate: () => undefined,
-    ...overrides,
-  };
-}
-
 test("slash headlines are only built for a headline-like query", () => {
   const reader = {
     topic: "all",
@@ -111,45 +98,6 @@ test("slash headlines are only built for a headline-like query", () => {
   } as never;
   assert.deepEqual(buildArticleSlashItems(reader, "a"), []);
   assert.equal(buildArticleSlashItems(reader, "dur").length, 1);
-});
-
-test("Slash Menu traps focus, leaves button Enter alone, and restores its opener", async (context) => {
-  const navigate = context.mock.fn();
-  function Harness() {
-    const [open, setOpen] = useState(false);
-    return <div>
-      <button type="button" onClick={() => setOpen(true)}>Open commands</button>
-      <SlashMenu open={open} onClose={() => setOpen(false)} context={slashContext({ onNavigate: navigate })} />
-    </div>;
-  }
-
-  render(<Harness />);
-  const opener = screen.getByRole("button", { name: "Open commands" });
-  opener.focus();
-  fireEvent.click(opener);
-  const dialog = await screen.findByRole("dialog", { name: "Slash menu" });
-  await waitFor(() => assert.equal(document.activeElement, screen.getByRole("combobox")));
-  assert.equal(opener.inert, true);
-
-  const close = screen.getByRole("button", { name: "Close commands" });
-  close.focus();
-  fireEvent.keyDown(close, { key: "Enter" });
-  assert.equal(navigate.mock.callCount(), 0);
-  assert.equal(dialog.contains(document.activeElement), true);
-
-  fireEvent.keyDown(close, { key: "Escape" });
-  await waitFor(() => assert.equal(screen.queryByRole("dialog"), null));
-  assert.equal(document.activeElement, opener);
-  assert.equal(Boolean(opener.inert), false);
-  assert.equal(document.body.style.overflow, "");
-});
-
-test("Slash Menu surfaces command failures without closing", async () => {
-  render(<SlashMenu open onClose={() => undefined} context={slashContext({ onExportPrefs: () => { throw new Error("blocked"); } })} />);
-  const option = await screen.findByRole("option", { name: /Export preferences JSON/ });
-  fireEvent.click(option);
-  assert.match((await screen.findByRole("alert")).textContent ?? "", /failed/i);
-  assert.ok(screen.getByRole("dialog"));
 });
 
 test("mobile Settings behaves as a modal sheet", async () => {
@@ -854,7 +802,7 @@ test("Archive list virtualizes 5,000 items and defers collection options until O
   const offset = Object.getOwnPropertyDescriptor(window.HTMLElement.prototype, "offsetHeight")!;
   Object.defineProperty(window.HTMLElement.prototype, "offsetHeight", { configurable: true, get(this: HTMLElement) { return this.classList.contains("archive-item") ? 230 : 0; } });
   try {
-  render(<ArchiveList data={{ version: 1, items: visible, collections, socialPosts: [] }} query="" setQuery={() => undefined} filter="all" setFilter={() => undefined} sort="newest" setSort={() => undefined} counts={{ all: 5000, unread: 5000, starred: 0, annotated: 0 }} visible={visible} patchItem={() => undefined} recoveryBusy={false} captureContent={async () => undefined} onNotice={() => undefined} shareNotice="" showPostPanels={false} postsByItem={new Map()} />);
+  render(<ArchiveList data={{ version: 1, items: visible, collections, socialPosts: [] }} query="" setQuery={() => undefined} filter="all" setFilter={() => undefined} sort="newest" setSort={() => undefined} counts={{ all: 5000, unread: 5000, starred: 0, annotated: 0 }} visible={visible} patchItem={() => undefined} recoveryBusy={false} captureContent={async () => undefined} onNotice={() => undefined} shareNotice="" />);
 
   const mounted = screen.getAllByRole("listitem");
   assert.ok(mounted.length > 0 && mounted.length < 50, `expected a windowed subset, mounted ${mounted.length}`);

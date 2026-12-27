@@ -10,13 +10,13 @@ export default async function MessagesPage() {
 
   return (
     <AppShell section="account">
-      <main className="notifications-page">
+      <div className="notifications-page">
         <header className="notifications-heading">
           <p className="notifications-kicker">Your inbox</p>
           <h1>Messages</h1>
           <p>Direct messages are coming soon.</p>
         </header>
-      </main>
+      </div>
     </AppShell>
   );
 }

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { UserPrefs } from "@/lib/types";
-import { useArchive, usePreferences } from "./AppProviders";
+import { useOptionalArchive, usePreferences } from "./AppProviders";
 import { useChrome } from "./ChromeProvider";
 import { PrimaryNav, type AppSection } from "./PrimaryNav";
 import { SettingsPanel } from "./SettingsPanel";
@@ -40,7 +40,10 @@ export function SiteHeader({
   subline?: ReactNode;
 }) {
   const { prefs, updatePrefs, persistence: prefsPersistence, retryPersistence: retryPrefs } = usePreferences();
-  const { archive, persistence: archivePersistence, retryPersistence: retryArchive } = useArchive();
+  const archiveState = useOptionalArchive();
+  const archive = archiveState?.archive ?? null;
+  const archivePersistence = archiveState?.persistence ?? { status: "idle" as const };
+  const retryArchive = archiveState?.retryPersistence;
   const chrome = useChrome();
   const router = useRouter();
   const { status: authStatus } = useAuth();
@@ -94,7 +97,7 @@ export function SiteHeader({
 
   const retryPersistence = () => {
     if (prefsPersistence.status === "error") retryPrefs();
-    if (archivePersistence.status === "error") void retryArchive();
+    if (archivePersistence.status === "error" && retryArchive) void retryArchive();
   };
 
   const handleExportPrefs = useCallback(() => {

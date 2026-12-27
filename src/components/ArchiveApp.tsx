@@ -13,13 +13,9 @@ import { ArchiveList } from "./ArchiveList";
 import { PasteLinksDialog } from "./PasteLinksDialog";
 import { ImportReadingLifeDialog } from "./ImportReadingLifeDialog";
 import { MobilePublishSheet } from "./MobilePublishSheet";
-import type { PublishedPost } from "./PostPublishPanel";
 import { useArchiveFilters } from "./useArchiveFilters";
 import { usePublications } from "./usePublications";
 import { useArchiveRecovery } from "./useArchiveRecovery";
-
-// Posts fold into collections (product review §5); the per-item post panel stays hidden.
-const NO_POSTS: ReadonlyMap<string, PublishedPost> = new Map();
 
 /** Archive workflows plus the page body, exported as a focused UI-test seam. */
 export function ArchiveWorkspace() {
@@ -142,7 +138,7 @@ export function ArchiveWorkspace() {
   if (!data) return <p className="boot">Opening your archive…</p>;
   return <div className="archive-page"><section className="archive-overview" aria-labelledby="archive-title"><div className="archive-overview-copy"><p className="archive-eyebrow">{selectedCollection ? `${selectedCollection.kind} collection · ${selectedCollection.visibility}` : "Personal library"}</p><h1 id="archive-title">{selectedCollection?.name ?? "Everything worth returning to."}</h1>{selectedCollection?.description ? <p>{selectedCollection.description}</p> : null}</div></section>
       <div className="archive-workspace"><ArchiveSidebar data={data} collectionId={collectionId} setCollectionId={setCollectionId} selectedCollection={selectedCollection} newCollection={newCollection} setNewCollection={setNewCollection} newCollectionVisibility={newCollectionVisibility} setNewCollectionVisibility={setNewCollectionVisibility} composerOpen={composerOpen} setComposerOpen={setComposerOpen} createCollection={createCollection} exportMarkdown={exportMarkdown} exportCsv={exportCsv} exportArchiveJson={exportArchiveJson} publication={currentPublication} publishBusy={publishBusy} publishCollection={(visibility, note, attribution) => void publishSelected(visibility, note, attribution)} unpublishCollection={() => void unpublishCollection(selectedCollection!.id)} onOpenMobilePublish={() => setMobilePublishOpen(true)} onPasteLinks={canPaste ? () => setPasteOpen(true) : undefined} onOpenImport={() => setImportOpen(true)} sync={sync} retrySync={retrySync} revisions={recovery.revisions} contentSnapshots={recovery.contentSnapshots} recoveryBusy={recovery.recoveryBusy} refreshRecovery={recovery.refreshRecovery} restoreRevision={recovery.restoreRevision} auth={auth} accountBusy={accountBusy} signOut={signOut} deleteAccount={deleteAccount} onNotice={setShareNotice} />
-        <ArchiveList data={data} query={filters.query} setQuery={filters.setQuery} filter={filters.filter} setFilter={filters.setFilter} sort={filters.sort} setSort={filters.setSort} counts={filters.counts} visible={filters.visible} patchItem={patchItem} recoveryBusy={recovery.recoveryBusy} captureContent={recovery.captureContent} onNotice={setShareNotice} shareNotice={shareNotice} showPostPanels={false} postsByItem={NO_POSTS} selectMode={selectMode} setSelectMode={setSelectMode} selectedIds={selectedIdsReadonly} onToggleSelected={toggleSelected} onSelectAllVisible={selectAllVisible} bulkTargetCollectionId={bulkTargetCollectionId} setBulkTargetCollectionId={setBulkTargetCollectionId} onBulkAddToCollection={bulkAddToCollection} />
+        <ArchiveList data={data} query={filters.query} setQuery={filters.setQuery} filter={filters.filter} setFilter={filters.setFilter} sort={filters.sort} setSort={filters.setSort} counts={filters.counts} visible={filters.visible} patchItem={patchItem} recoveryBusy={recovery.recoveryBusy} captureContent={recovery.captureContent} onNotice={setShareNotice} shareNotice={shareNotice} selectMode={selectMode} setSelectMode={setSelectMode} selectedIds={selectedIdsReadonly} onToggleSelected={toggleSelected} onSelectAllVisible={selectAllVisible} bulkTargetCollectionId={bulkTargetCollectionId} setBulkTargetCollectionId={setBulkTargetCollectionId} onBulkAddToCollection={bulkAddToCollection} />
       </div>
       {canPaste && selectedCollection ? (
         <PasteLinksDialog

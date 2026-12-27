@@ -15,14 +15,14 @@ export default async function NotificationsPage() {
 
   return (
     <AppShell section="account" subline="Activity from the people and posts connected to you.">
-      <main className="notifications-page">
+      <div className="notifications-page">
         <header className="notifications-heading">
           <p className="notifications-kicker">Your activity</p>
           <h1 id="notifications-heading">Notifications</h1>
           <p>New followers, likes, replies, and reposts appear here.</p>
         </header>
         <NotificationsInbox initialPage={initialPage} />
-      </main>
+      </div>
     </AppShell>
   );
 }

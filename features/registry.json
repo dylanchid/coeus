@@ -7,7 +7,7 @@
       "lifecycle": "live",
       "scopePolicy": "keep",
       "owningFiles": [
-        "src/app/page.tsx",
+        "src/app/(app)/page.tsx",
         "src/components/NewsApp.tsx"
       ],
       "beadsIds": [],
@@ -24,7 +24,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/page.tsx",
+            "src/app/(app)/page.tsx",
             "src/components/NewsApp.tsx"
           ],
           "beadsIds": [],
@@ -37,7 +37,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/page.tsx",
+            "src/app/(app)/page.tsx",
             "src/components/NewsApp.tsx"
           ],
           "beadsIds": [],
@@ -50,7 +50,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/page.tsx",
+            "src/app/(app)/page.tsx",
             "src/components/NewsApp.tsx"
           ],
           "beadsIds": [],
@@ -63,7 +63,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/page.tsx",
+            "src/app/(app)/page.tsx",
             "src/components/NewsApp.tsx"
           ],
           "beadsIds": [],
@@ -76,7 +76,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/page.tsx",
+            "src/app/(app)/page.tsx",
             "src/components/NewsApp.tsx"
           ],
           "beadsIds": [],
@@ -91,7 +91,7 @@
       "lifecycle": "live",
       "scopePolicy": "keep",
       "owningFiles": [
-        "src/app/sources/page.tsx",
+        "src/app/(app)/sources/page.tsx",
         "src/components/DiscoverSourcesApp.tsx"
       ],
       "beadsIds": [],
@@ -108,7 +108,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/sources/page.tsx",
+            "src/app/(app)/sources/page.tsx",
             "src/components/DiscoverSourcesApp.tsx"
           ],
           "beadsIds": [],
@@ -121,7 +121,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/sources/page.tsx",
+            "src/app/(app)/sources/page.tsx",
             "src/components/DiscoverSourcesApp.tsx"
           ],
           "beadsIds": [],
@@ -134,7 +134,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/sources/page.tsx",
+            "src/app/(app)/sources/page.tsx",
             "src/components/DiscoverSourcesApp.tsx"
           ],
           "beadsIds": [],
@@ -147,7 +147,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/sources/page.tsx",
+            "src/app/(app)/sources/page.tsx",
             "src/components/DiscoverSourcesApp.tsx"
           ],
           "beadsIds": [],
@@ -162,7 +162,7 @@
       "lifecycle": "live",
       "scopePolicy": "keep",
       "owningFiles": [
-        "src/app/archive/page.tsx",
+        "src/app/(app)/archive/page.tsx",
         "src/components/ArchiveApp.tsx"
       ],
       "beadsIds": [],
@@ -179,7 +179,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/archive/page.tsx",
+            "src/app/(app)/archive/page.tsx",
             "src/components/ArchiveApp.tsx"
           ],
           "beadsIds": [],
@@ -192,7 +192,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/archive/page.tsx",
+            "src/app/(app)/archive/page.tsx",
             "src/components/ArchiveApp.tsx"
           ],
           "beadsIds": [],
@@ -205,7 +205,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/archive/page.tsx",
+            "src/app/(app)/archive/page.tsx",
             "src/components/ArchiveApp.tsx"
           ],
           "beadsIds": [],
@@ -218,7 +218,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/archive/page.tsx",
+            "src/app/(app)/archive/page.tsx",
             "src/components/ArchiveApp.tsx"
           ],
           "beadsIds": [],
@@ -245,7 +245,7 @@
       "lifecycle": "live",
       "scopePolicy": "keep",
       "owningFiles": [
-        "src/app/discover/page.tsx"
+        "src/app/(app)/discover/page.tsx"
       ],
       "beadsIds": [],
       "surface": "discover",
@@ -261,7 +261,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/discover/page.tsx"
+            "src/app/(app)/discover/page.tsx"
           ],
           "beadsIds": [],
           "authMode": "anonymous",
@@ -273,7 +273,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/discover/page.tsx"
+            "src/app/(app)/discover/page.tsx"
           ],
           "beadsIds": [],
           "authMode": "either",
@@ -287,7 +287,7 @@
       "lifecycle": "live",
       "scopePolicy": "keep",
       "owningFiles": [
-        "src/app/c/page.tsx",
+        "src/app/(public)/c/page.tsx",
         "src/components/PublicCollectionList.tsx"
       ],
       "beadsIds": [],
@@ -304,7 +304,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/c/page.tsx",
+            "src/app/(public)/c/page.tsx",
             "src/components/PublicCollectionList.tsx"
           ],
           "beadsIds": [],
@@ -317,7 +317,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/c/page.tsx",
+            "src/app/(public)/c/page.tsx",
             "src/components/PublicCollectionList.tsx"
           ],
           "beadsIds": [],
@@ -332,7 +332,7 @@
       "lifecycle": "live",
       "scopePolicy": "keep",
       "owningFiles": [
-        "src/app/c/[slug]/page.tsx"
+        "src/app/(public)/c/[slug]/page.tsx"
       ],
       "beadsIds": [],
       "surface": "collection",
@@ -348,7 +348,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/c/[slug]/page.tsx"
+            "src/app/(public)/c/[slug]/page.tsx"
           ],
           "beadsIds": [],
           "authMode": "anonymous",
@@ -360,7 +360,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/c/[slug]/page.tsx"
+            "src/app/(public)/c/[slug]/page.tsx"
           ],
           "beadsIds": [],
           "authMode": "authenticated",
@@ -374,7 +374,7 @@
       "lifecycle": "live",
       "scopePolicy": "keep",
       "owningFiles": [
-        "src/app/u/[handle]/page.tsx",
+        "src/app/(public)/u/[handle]/page.tsx",
         "src/components/ProfileView.tsx"
       ],
       "beadsIds": [],
@@ -392,7 +392,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/u/[handle]/page.tsx",
+            "src/app/(public)/u/[handle]/page.tsx",
             "src/components/ProfileView.tsx"
           ],
           "beadsIds": [],
@@ -405,7 +405,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/u/[handle]/page.tsx",
+            "src/app/(public)/u/[handle]/page.tsx",
             "src/components/ProfileView.tsx"
           ],
           "beadsIds": [],
@@ -420,7 +420,7 @@
       "lifecycle": "live",
       "scopePolicy": "keep",
       "owningFiles": [
-        "src/app/u/[handle]/followers/page.tsx",
+        "src/app/(public)/u/[handle]/followers/page.tsx",
         "src/components/ProfileFollowList.tsx"
       ],
       "beadsIds": [],
@@ -438,7 +438,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/u/[handle]/followers/page.tsx",
+            "src/app/(public)/u/[handle]/followers/page.tsx",
             "src/components/ProfileFollowList.tsx"
           ],
           "beadsIds": [],
@@ -451,7 +451,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/u/[handle]/followers/page.tsx",
+            "src/app/(public)/u/[handle]/followers/page.tsx",
             "src/components/ProfileFollowList.tsx"
           ],
           "beadsIds": [],
@@ -466,7 +466,7 @@
       "lifecycle": "live",
       "scopePolicy": "keep",
       "owningFiles": [
-        "src/app/u/[handle]/following/page.tsx",
+        "src/app/(public)/u/[handle]/following/page.tsx",
         "src/components/ProfileFollowList.tsx"
       ],
       "beadsIds": [],
@@ -484,7 +484,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/u/[handle]/following/page.tsx",
+            "src/app/(public)/u/[handle]/following/page.tsx",
             "src/components/ProfileFollowList.tsx"
           ],
           "beadsIds": [],
@@ -497,7 +497,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/u/[handle]/following/page.tsx",
+            "src/app/(public)/u/[handle]/following/page.tsx",
             "src/components/ProfileFollowList.tsx"
           ],
           "beadsIds": [],
@@ -512,7 +512,7 @@
       "lifecycle": "live",
       "scopePolicy": "keep",
       "owningFiles": [
-        "src/app/u/[handle]/replies/[replyId]/page.tsx",
+        "src/app/(public)/u/[handle]/replies/[replyId]/page.tsx",
         "src/components/ProfileThread.tsx"
       ],
       "beadsIds": [],
@@ -530,7 +530,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/u/[handle]/replies/[replyId]/page.tsx",
+            "src/app/(public)/u/[handle]/replies/[replyId]/page.tsx",
             "src/components/ProfileThread.tsx"
           ],
           "beadsIds": [],
@@ -543,7 +543,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/u/[handle]/replies/[replyId]/page.tsx",
+            "src/app/(public)/u/[handle]/replies/[replyId]/page.tsx",
             "src/components/ProfileThread.tsx"
           ],
           "beadsIds": [],
@@ -558,7 +558,7 @@
       "lifecycle": "live",
       "scopePolicy": "keep",
       "owningFiles": [
-        "src/app/signin/page.tsx",
+        "src/app/(public)/signin/page.tsx",
         "src/components/SignInPanel.tsx"
       ],
       "beadsIds": [],
@@ -575,7 +575,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/signin/page.tsx",
+            "src/app/(public)/signin/page.tsx",
             "src/components/SignInPanel.tsx"
           ],
           "beadsIds": [],
@@ -588,7 +588,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/signin/page.tsx",
+            "src/app/(public)/signin/page.tsx",
             "src/components/SignInPanel.tsx"
           ],
           "beadsIds": [],
@@ -603,7 +603,7 @@
       "lifecycle": "live",
       "scopePolicy": "keep",
       "owningFiles": [
-        "src/app/welcome/page.tsx",
+        "src/app/(app)/welcome/page.tsx",
         "src/components/WelcomeForm.tsx"
       ],
       "beadsIds": [],
@@ -620,7 +620,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/welcome/page.tsx",
+            "src/app/(app)/welcome/page.tsx",
             "src/components/WelcomeForm.tsx"
           ],
           "beadsIds": [],
@@ -633,7 +633,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/welcome/page.tsx",
+            "src/app/(app)/welcome/page.tsx",
             "src/components/WelcomeForm.tsx"
           ],
           "beadsIds": [],
@@ -648,7 +648,7 @@
       "lifecycle": "live",
       "scopePolicy": "keep",
       "owningFiles": [
-        "src/app/about/page.tsx"
+        "src/app/(public)/about/page.tsx"
       ],
       "beadsIds": [],
       "surface": "about",
@@ -664,7 +664,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/about/page.tsx"
+            "src/app/(public)/about/page.tsx"
           ],
           "beadsIds": [],
           "authMode": "either",
@@ -678,7 +678,7 @@
       "lifecycle": "live",
       "scopePolicy": "keep",
       "owningFiles": [
-        "src/app/source-preview-opt-out/page.tsx"
+        "src/app/(public)/source-preview-opt-out/page.tsx"
       ],
       "beadsIds": [],
       "surface": "source-preview-opt-out",
@@ -694,7 +694,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/source-preview-opt-out/page.tsx"
+            "src/app/(public)/source-preview-opt-out/page.tsx"
           ],
           "beadsIds": [],
           "authMode": "either",
@@ -708,7 +708,7 @@
       "lifecycle": "frozen",
       "scopePolicy": "frozen",
       "owningFiles": [
-        "src/app/notifications/page.tsx",
+        "src/app/(app)/notifications/page.tsx",
         "src/components/NotificationsInbox.tsx"
       ],
       "beadsIds": [],
@@ -725,7 +725,7 @@
           "lifecycle": "frozen",
           "scopePolicy": "frozen",
           "owningFiles": [
-            "src/app/notifications/page.tsx",
+            "src/app/(app)/notifications/page.tsx",
             "src/components/NotificationsInbox.tsx"
           ],
           "beadsIds": [],
@@ -738,7 +738,7 @@
           "lifecycle": "frozen",
           "scopePolicy": "frozen",
           "owningFiles": [
-            "src/app/notifications/page.tsx",
+            "src/app/(app)/notifications/page.tsx",
             "src/components/NotificationsInbox.tsx"
           ],
           "beadsIds": [],
@@ -751,7 +751,7 @@
           "lifecycle": "frozen",
           "scopePolicy": "frozen",
           "owningFiles": [
-            "src/app/notifications/page.tsx",
+            "src/app/(app)/notifications/page.tsx",
             "src/components/NotificationsInbox.tsx"
           ],
           "beadsIds": [],
@@ -766,7 +766,7 @@
       "lifecycle": "frozen",
       "scopePolicy": "frozen",
       "owningFiles": [
-        "src/app/messages/page.tsx"
+        "src/app/(app)/messages/page.tsx"
       ],
       "beadsIds": [],
       "surface": "messages",
@@ -782,7 +782,7 @@
           "lifecycle": "frozen",
           "scopePolicy": "frozen",
           "owningFiles": [
-            "src/app/messages/page.tsx"
+            "src/app/(app)/messages/page.tsx"
           ],
           "beadsIds": [],
           "authMode": "either",
@@ -796,7 +796,7 @@
       "lifecycle": "frozen",
       "scopePolicy": "frozen",
       "owningFiles": [
-        "src/app/plus/page.tsx"
+        "src/app/(app)/plus/page.tsx"
       ],
       "beadsIds": [],
       "surface": "plus",
@@ -812,7 +812,7 @@
           "lifecycle": "frozen",
           "scopePolicy": "frozen",
           "owningFiles": [
-            "src/app/plus/page.tsx"
+            "src/app/(app)/plus/page.tsx"
           ],
           "beadsIds": [],
           "authMode": "either",
@@ -826,7 +826,7 @@
       "lifecycle": "live",
       "scopePolicy": "keep",
       "owningFiles": [
-        "src/app/social/page.tsx"
+        "src/app/(app)/social/page.tsx"
       ],
       "beadsIds": [],
       "surface": "social",
@@ -842,7 +842,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/social/page.tsx"
+            "src/app/(app)/social/page.tsx"
           ],
           "beadsIds": [],
           "authMode": "either",
@@ -856,7 +856,7 @@
       "lifecycle": "live",
       "scopePolicy": "keep",
       "owningFiles": [
-        "src/app/product/page.tsx"
+        "src/app/(public)/product/page.tsx"
       ],
       "beadsIds": [],
       "surface": "product",
@@ -872,7 +872,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/product/page.tsx"
+            "src/app/(public)/product/page.tsx"
           ],
           "beadsIds": [],
           "authMode": "either",
@@ -1081,9 +1081,9 @@
       "lifecycle": "live",
       "scopePolicy": "keep",
       "owningFiles": [
-        "src/app/archive/page.tsx",
-        "src/app/page.tsx",
-        "src/app/sources/page.tsx",
+        "src/app/(app)/archive/page.tsx",
+        "src/app/(app)/page.tsx",
+        "src/app/(app)/sources/page.tsx",
         "src/components/ArchiveApp.tsx",
         "src/components/DiscoverSourcesApp.tsx",
         "src/components/NewsApp.tsx"
@@ -1107,7 +1107,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/page.tsx",
+            "src/app/(app)/page.tsx",
             "src/components/NewsApp.tsx"
           ],
           "beadsIds": [],
@@ -1125,7 +1125,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/sources/page.tsx",
+            "src/app/(app)/sources/page.tsx",
             "src/components/DiscoverSourcesApp.tsx"
           ],
           "beadsIds": [],
@@ -1143,7 +1143,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/page.tsx",
+            "src/app/(app)/page.tsx",
             "src/components/NewsApp.tsx"
           ],
           "beadsIds": [],
@@ -1177,7 +1177,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/archive/page.tsx",
+            "src/app/(app)/archive/page.tsx",
             "src/components/ArchiveApp.tsx"
           ],
           "beadsIds": [],
@@ -1200,8 +1200,8 @@
       "lifecycle": "live",
       "scopePolicy": "keep",
       "owningFiles": [
-        "src/app/page.tsx",
-        "src/app/sources/page.tsx",
+        "src/app/(app)/page.tsx",
+        "src/app/(app)/sources/page.tsx",
         "src/components/DiscoverSourcesApp.tsx",
         "src/components/NewsApp.tsx",
         "src/components/SettingsMenu.tsx"
@@ -1223,7 +1223,7 @@
           "title": "Open Sources catalog",
           "lifecycle": "live",
           "scopePolicy": "keep",
-          "owningFiles": ["src/app/sources/page.tsx", "src/components/DiscoverSourcesApp.tsx"],
+          "owningFiles": ["src/app/(app)/sources/page.tsx", "src/components/DiscoverSourcesApp.tsx"],
           "beadsIds": [],
           "screenId": "screen.sources",
           "stateId": "screen.sources.catalog",
@@ -1277,7 +1277,7 @@
       "lifecycle": "live",
       "scopePolicy": "keep",
       "owningFiles": [
-        "src/app/archive/page.tsx",
+        "src/app/(app)/archive/page.tsx",
         "src/components/ArchiveApp.tsx",
         "src/components/ShareSheet.tsx"
       ],
@@ -1297,7 +1297,7 @@
           "title": "Open populated Archive",
           "lifecycle": "live",
           "scopePolicy": "keep",
-          "owningFiles": ["src/app/archive/page.tsx", "src/components/ArchiveApp.tsx"],
+          "owningFiles": ["src/app/(app)/archive/page.tsx", "src/components/ArchiveApp.tsx"],
           "beadsIds": [],
           "screenId": "screen.archive",
           "stateId": "screen.archive.populated",
@@ -1339,10 +1339,10 @@
       "lifecycle": "live",
       "scopePolicy": "keep",
       "owningFiles": [
-        "src/app/archive/page.tsx",
-        "src/app/c/[slug]/page.tsx",
-        "src/app/c/page.tsx",
-        "src/app/page.tsx",
+        "src/app/(app)/archive/page.tsx",
+        "src/app/(public)/c/[slug]/page.tsx",
+        "src/app/(public)/c/page.tsx",
+        "src/app/(app)/page.tsx",
         "src/components/ArchiveApp.tsx",
         "src/components/NewsApp.tsx",
         "src/components/PublicCollectionList.tsx"
@@ -1365,7 +1365,7 @@
           "title": "Browse published collections listing",
           "lifecycle": "live",
           "scopePolicy": "keep",
-          "owningFiles": ["src/app/c/page.tsx", "src/components/PublicCollectionList.tsx"],
+          "owningFiles": ["src/app/(public)/c/page.tsx", "src/components/PublicCollectionList.tsx"],
           "beadsIds": [],
           "screenId": "screen.collections",
           "stateId": "screen.collections.populated",
@@ -1377,7 +1377,7 @@
           "title": "Open published collection page and follow",
           "lifecycle": "live",
           "scopePolicy": "keep",
-          "owningFiles": ["src/app/c/[slug]/page.tsx"],
+          "owningFiles": ["src/app/(public)/c/[slug]/page.tsx"],
           "beadsIds": [],
           "screenId": "screen.collection",
           "stateId": "screen.collection.signed-out",
@@ -1389,7 +1389,7 @@
           "title": "Return to Reader with followed collection",
           "lifecycle": "live",
           "scopePolicy": "keep",
-          "owningFiles": ["src/app/page.tsx", "src/components/NewsApp.tsx"],
+          "owningFiles": ["src/app/(app)/page.tsx", "src/components/NewsApp.tsx"],
           "beadsIds": [],
           "screenId": "screen.reader",
           "stateId": "screen.reader.populated-grid",
@@ -1407,9 +1407,9 @@
       "lifecycle": "live",
       "scopePolicy": "keep",
       "owningFiles": [
-        "src/app/archive/page.tsx",
-        "src/app/signin/page.tsx",
-        "src/app/welcome/page.tsx",
+        "src/app/(app)/archive/page.tsx",
+        "src/app/(public)/signin/page.tsx",
+        "src/app/(app)/welcome/page.tsx",
         "src/components/AppShell.tsx",
         "src/components/ArchiveApp.tsx",
         "src/components/SignInPanel.tsx",
@@ -1433,7 +1433,7 @@
           "title": "Visit /signin while signed out",
           "lifecycle": "live",
           "scopePolicy": "keep",
-          "owningFiles": ["src/app/signin/page.tsx", "src/components/SignInPanel.tsx"],
+          "owningFiles": ["src/app/(public)/signin/page.tsx", "src/components/SignInPanel.tsx"],
           "beadsIds": [],
           "screenId": "screen.signin",
           "stateId": "screen.signin.signed-out",
@@ -1445,7 +1445,7 @@
           "title": "Load /welcome onboarding for fresh account",
           "lifecycle": "live",
           "scopePolicy": "keep",
-          "owningFiles": ["src/app/welcome/page.tsx", "src/components/WelcomeForm.tsx"],
+          "owningFiles": ["src/app/(app)/welcome/page.tsx", "src/components/WelcomeForm.tsx"],
           "beadsIds": [],
           "screenId": "screen.welcome",
           "stateId": "screen.welcome.fresh-account",
@@ -1469,7 +1469,7 @@
           "title": "Open Archive while signed in",
           "lifecycle": "live",
           "scopePolicy": "keep",
-          "owningFiles": ["src/app/archive/page.tsx", "src/components/ArchiveApp.tsx"],
+          "owningFiles": ["src/app/(app)/archive/page.tsx", "src/components/ArchiveApp.tsx"],
           "beadsIds": [],
           "screenId": "screen.archive",
           "stateId": "screen.archive.populated",

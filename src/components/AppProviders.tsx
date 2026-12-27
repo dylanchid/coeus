@@ -30,7 +30,7 @@ const ArchiveDataContext = createContext<ArchiveDataValue | null>(null);
 const ArchiveActionsContext = createContext<ArchiveActionsValue | null>(null);
 const ArchiveStatusContext = createContext<ArchiveStatusValue | null>(null);
 
-function InnerProviders({ children }: { children: React.ReactNode }) {
+function InnerAppProviders({ children }: { children: React.ReactNode }) {
   const preferences = usePreferencesProvider();
   const archive = useArchiveProvider();
   return (
@@ -56,6 +56,24 @@ function InnerProviders({ children }: { children: React.ReactNode }) {
   );
 }
 
+function InnerPublicProviders({ children }: { children: React.ReactNode }) {
+  const preferences = usePreferencesProvider();
+  return (
+    <PreferencesDataContext.Provider value={preferences.data}>
+      <PreferencesActionsContext.Provider value={preferences.actions}>
+        <PreferencesStatusContext.Provider value={preferences.status}>
+          <FollowedCollectionsProvider>
+            <ChromeProvider>
+              <FollowedCollectionsSync />
+              {children}
+            </ChromeProvider>
+          </FollowedCollectionsProvider>
+        </PreferencesStatusContext.Provider>
+      </PreferencesActionsContext.Provider>
+    </PreferencesDataContext.Provider>
+  );
+}
+
 /**
  * The root UI integration point for preferences and archive state. It is a
  * composition shell: the two workflows live in `usePreferencesProvider` and
@@ -72,7 +90,22 @@ export function AppProviders({
 }) {
   return (
     <AuthProvider client={authClient}>
-      <InnerProviders>{children}</InnerProviders>
+      <InnerAppProviders>{children}</InnerAppProviders>
+    </AuthProvider>
+  );
+}
+
+/** Lightweight provider shell for `(public)` routes without eager archive sync. */
+export function PublicProviders({
+  children,
+  authClient,
+}: {
+  children: React.ReactNode;
+  authClient?: AuthClientLike;
+}) {
+  return (
+    <AuthProvider client={authClient}>
+      <InnerPublicProviders>{children}</InnerPublicProviders>
     </AuthProvider>
   );
 }
@@ -125,4 +158,14 @@ export function useArchive(): ArchiveContextValue {
   const actions = useArchiveActions();
   const status = useArchiveStatus();
   return useMemo(() => ({ ...data, ...actions, ...status }), [data, actions, status]);
+}
+
+export function useOptionalArchive(): ArchiveContextValue | null {
+  const data = useContext(ArchiveDataContext);
+  const actions = useContext(ArchiveActionsContext);
+  const status = useContext(ArchiveStatusContext);
+  return useMemo(
+    () => (data && actions && status ? { ...data, ...actions, ...status } : null),
+    [data, actions, status],
+  );
 }

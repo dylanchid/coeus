@@ -43,7 +43,7 @@ export function NewsApp() {
   );
   const { archive } = useArchiveData();
   const { updateArchive } = useArchiveActions();
-  const { slashOpen, closeSlash, openSettings, setReaderSlash } = useChrome();
+  const { openSettings, setReaderSlash } = useChrome();
   const { topic, persist, changeTopic, onSearchChange } = useNewsPrefs(updatePrefs);
   const showBackToTop = useBackToTop();
   const { seenIds, markSeen, toggleSeen } = useSeenStories();
@@ -75,8 +75,6 @@ export function NewsApp() {
   const { deferredSearch, changeSearch, focusSearch } = useSearchField({
     prefs,
     onSearchChange,
-    closeSlash,
-    slashOpen,
     refresh,
   });
 

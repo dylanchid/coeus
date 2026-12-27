@@ -68,8 +68,6 @@ test("useSearchField debounces onSearchChange while clearing flushes immediately
     api = useSearchField({
       prefs: DEFAULT_PREFS,
       onSearchChange: (v) => persisted.push(v),
-      closeSlash: () => {},
-      slashOpen: false,
       refresh: () => {},
     });
     return <span>{api.deferredSearch}</span>;
