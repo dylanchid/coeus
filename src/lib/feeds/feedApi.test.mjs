@@ -110,3 +110,19 @@ test("POST handler re-validates customSources rather than trusting the client", 
   assert.match(body.error, /Unknown source ids/);
   assert.equal(calls.length, 0);
 });
+
+test("unauthenticated feed miss budget rate limits non-refresh requests before publisher fetch", async () => {
+  const calls = [];
+  const GET = createFeedGetHandler({
+    async fetchFeeds(options) {
+      calls.push(options);
+      return { sources: [], updatedAt: new Date(0).toISOString(), cache: { hits: 0, misses: 0, revalidating: 0 } };
+    },
+    consumeRefreshBudget: () => ({ allowed: true, remaining: 80, retryAfterSeconds: 0 }),
+    consumeUnauthMissBudget: () => ({ allowed: false, remaining: 0, retryAfterSeconds: 19 }),
+  });
+  const response = await GET(new Request("http://test/api/feeds?ids=hn"));
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get("retry-after"), "19");
+  assert.equal(calls.length, 0);
+});

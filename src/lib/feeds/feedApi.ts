@@ -22,6 +22,7 @@ export interface FeedApiDependencies {
     customSources?: SourceDef[];
   }): Promise<FeedResult>;
   consumeRefreshBudget(request: Request, sourceCount: number): BudgetDecision;
+  consumeUnauthMissBudget?(request: Request, sourceCount: number): BudgetDecision;
 }
 
 function json(body: unknown, status: number, headers: Record<string, string> = {}) {
@@ -48,6 +49,18 @@ async function respond(
     if (!budget.allowed) {
       return json(
         { error: "Forced refresh rate limit exceeded. Try again shortly." },
+        429,
+        {
+          "Retry-After": String(budget.retryAfterSeconds),
+          "X-RateLimit-Remaining": String(budget.remaining),
+        }
+      );
+    }
+  } else if (dependencies.consumeUnauthMissBudget) {
+    budget = dependencies.consumeUnauthMissBudget(request, sourceIds.length || 1);
+    if (!budget.allowed) {
+      return json(
+        { error: "Feed request rate limit exceeded. Try again shortly." },
         429,
         {
           "Retry-After": String(budget.retryAfterSeconds),

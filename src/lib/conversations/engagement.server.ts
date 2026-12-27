@@ -1,6 +1,7 @@
 import "server-only";
 
 import type Parser from "rss-parser";
+import { BoundedCache } from "../feeds/feedCache";
 import type { Engagement } from "../types";
 
 const POINTS_RE = /(?:^|\n|<p[^>]*>)\s*Points?\s*:\s*(\d+)/i;
@@ -8,8 +9,12 @@ const COMMENTS_COUNT_RE = /(?:^|\n|<p[^>]*>)\s*(?:#\s*)?Comments?\s*:\s*(\d+)/i;
 const HN_ITEM_ID_RE = /news\.ycombinator\.com\/item\?id=(\d+)/i;
 const GENERIC_SCORE_RE = /(?:^|\n)\s*(?:Score|Upvotes?)\s*:\s*(\d+)/i;
 const HN_METRICS_TTL_MS = 8 * 60 * 1000;
+const HN_METRICS_CACHE_MAX = 500;
+const HN_ITEM_TIMEOUT_MS = 2_000;
+const HN_BATCH_TIMEOUT_MS = 4_000;
 
-const hnMetricsCache = new Map<string, { at: number; engagement: Engagement | null }>();
+const hnMetricsCache = new BoundedCache<string, { at: number; engagement: Engagement | null }>(HN_METRICS_CACHE_MAX);
+const hnInflight = new Map<string, Promise<Engagement | null>>();
 
 function numOrUndef(n: number | undefined): number | undefined {
   if (n === undefined || Number.isNaN(n) || n < 0) return undefined;
@@ -78,60 +83,81 @@ export function extractEngagementFromRssItem(
 
 export async function fetchHnItemEngagement(
   itemId: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  fetcher: typeof fetch = fetch,
 ): Promise<Engagement | null> {
   const id = itemId.replace(/\D/g, "");
   if (!id) return null;
   const cached = hnMetricsCache.get(id);
   if (cached && Date.now() - cached.at < HN_METRICS_TTL_MS) return cached.engagement;
 
-  try {
-    const response = await fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`, {
-      signal,
-      headers: { Accept: "application/json" },
-      cache: "no-store",
-    });
-    if (!response.ok) {
-      hnMetricsCache.set(id, { at: Date.now(), engagement: null });
+  const existing = hnInflight.get(id);
+  if (existing) return existing;
+
+  const timeoutSignal = AbortSignal.timeout(HN_ITEM_TIMEOUT_MS);
+  const requestSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+
+  const task = (async (): Promise<Engagement | null> => {
+    try {
+      const response = await fetcher(`https://hacker-news.firebaseio.com/v0/item/${id}.json`, {
+        signal: requestSignal,
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        // Avoid negative-caching transient 429/5xx responses for 8 minutes.
+        if (response.status === 404 || response.status === 410) {
+          hnMetricsCache.set(id, { at: Date.now(), engagement: null });
+        }
+        return null;
+      }
+      const data = (await response.json()) as {
+        score?: number;
+        descendants?: number;
+        type?: string;
+      } | null;
+      if (!data || data.type === "comment") {
+        hnMetricsCache.set(id, { at: Date.now(), engagement: null });
+        return null;
+      }
+      const engagement: Engagement = {
+        points: numOrUndef(data.score),
+        comments: numOrUndef(data.descendants),
+        discussionUrl: `https://news.ycombinator.com/item?id=${id}`,
+        provider: "hn",
+        providerId: id,
+      };
+      hnMetricsCache.set(id, { at: Date.now(), engagement });
+      return engagement;
+    } catch {
       return null;
     }
-    const data = (await response.json()) as {
-      score?: number;
-      descendants?: number;
-      type?: string;
-    } | null;
-    if (!data || data.type === "comment") {
-      hnMetricsCache.set(id, { at: Date.now(), engagement: null });
-      return null;
-    }
-    const engagement: Engagement = {
-      points: numOrUndef(data.score),
-      comments: numOrUndef(data.descendants),
-      discussionUrl: `https://news.ycombinator.com/item?id=${id}`,
-      provider: "hn",
-      providerId: id,
-    };
-    hnMetricsCache.set(id, { at: Date.now(), engagement });
-    return engagement;
-  } catch {
-    return null;
-  }
+  })().finally(() => {
+    hnInflight.delete(id);
+  });
+
+  hnInflight.set(id, task);
+  return task;
 }
 
 export async function enrichHnEngagement(
   articles: { engagement?: Engagement }[],
-  opts?: { concurrency?: number; signal?: AbortSignal }
+  opts?: { concurrency?: number; signal?: AbortSignal; fetcher?: typeof fetch; timeoutMs?: number }
 ): Promise<void> {
   const targets = articles.filter(
     (article) => article.engagement?.provider === "hn" && article.engagement.providerId
   );
+  if (!targets.length) return;
+  const batchTimeout = AbortSignal.timeout(opts?.timeoutMs ?? HN_BATCH_TIMEOUT_MS);
+  const batchSignal = opts?.signal ? AbortSignal.any([opts.signal, batchTimeout]) : batchTimeout;
+
   let next = 0;
   const worker = async () => {
-    while (next < targets.length) {
+    while (next < targets.length && !batchSignal.aborted) {
       const article = targets[next++];
       const id = article.engagement?.providerId;
       if (!id) continue;
-      const live = await fetchHnItemEngagement(id, opts?.signal);
+      const live = await fetchHnItemEngagement(id, batchSignal, opts?.fetcher);
       if (!live) continue;
       article.engagement = {
         ...article.engagement,

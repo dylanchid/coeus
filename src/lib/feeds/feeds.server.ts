@@ -59,6 +59,8 @@ const parser = new Parser({
 const CACHE_MAX_ITEMS = 50;
 /** Fresh cache: serve without network. */
 const CACHE_FRESH_MS = 3 * 60 * 1000;
+/** Short fresh window for collection:* feeds so updates appear quickly while collapsing bursts. */
+const COLLECTION_CACHE_FRESH_MS = 60 * 1000;
 /** Short negative-cache window for transient empty feed errors. */
 const CACHE_ERROR_FRESH_MS = 30 * 1000;
 /** Stale-but-usable: serve immediately, revalidate in background. */
@@ -108,6 +110,7 @@ type CacheEntry = {
   homeUrl?: string;
   curatorHandle?: string;
   collectionKind?: "collection";
+  collectionUpdatedAt?: number;
 };
 
 export type CollectionFeedReader = {
@@ -116,6 +119,7 @@ export type CollectionFeedReader = {
 };
 
 let collectionFeedReader: CollectionFeedReader | null = null;
+let cachedDefaultCollectionReader: CollectionFeedReader | null = null;
 
 export function setCollectionFeedReader(reader: CollectionFeedReader | null): void {
   collectionFeedReader = reader;
@@ -132,7 +136,9 @@ function defaultCollectionFeedReader(): CollectionFeedReader {
 }
 
 function getCollectionFeedReader(): CollectionFeedReader {
-  return collectionFeedReader ?? defaultCollectionFeedReader();
+  if (collectionFeedReader) return collectionFeedReader;
+  cachedDefaultCollectionReader ??= defaultCollectionFeedReader();
+  return cachedDefaultCollectionReader;
 }
 
 function collectionItemSummary(item: CollectionPublicationItem): string {
@@ -170,6 +176,7 @@ async function networkFetchCollection(slug: string, sourceId: string): Promise<C
       publishedAt: publication.updatedAt,
     }));
 
+    const parsedUpdatedAt = Date.parse(publication.updatedAt);
     return {
       fetchedAt: Date.now(),
       articles,
@@ -178,6 +185,7 @@ async function networkFetchCollection(slug: string, sourceId: string): Promise<C
       homeUrl: `/c/${publication.slug}`,
       curatorHandle: curatorHandle ?? undefined,
       collectionKind: "collection",
+      ...(Number.isFinite(parsedUpdatedAt) ? { collectionUpdatedAt: parsedUpdatedAt } : {}),
     };
   } catch {
     return {
@@ -397,18 +405,26 @@ function getOrFetchEntry(
       revalidating: false,
     };
   }
-  // Read current publication visibility before returning any collection entries.
+  const cacheKey = feedCacheKey(def);
   const collectionSlug = parseCollectionSourceId(sourceId);
   if (collectionSlug) {
-    return {
-      entry: null,
-      promise: networkFetchCollection(collectionSlug, sourceId),
-      fromCache: false,
-      revalidating: false,
-    };
+    const cached = feedCache.get(cacheKey);
+    if (!forceRefresh && cached && now - cached.fetchedAt < COLLECTION_CACHE_FRESH_MS) {
+      return { entry: cached, promise: null, fromCache: true, revalidating: false };
+    }
+    let promise = inflight.get(cacheKey);
+    if (!promise) {
+      promise = networkFetchCollection(collectionSlug, sourceId).then((entry) => {
+        feedCache.set(cacheKey, entry);
+        return entry;
+      }).finally(() => {
+        inflight.delete(cacheKey);
+      });
+      inflight.set(cacheKey, promise);
+    }
+    return { entry: null, promise, fromCache: false, revalidating: false };
   }
 
-  const cacheKey = feedCacheKey(def);
   const cached = feedCache.get(cacheKey);
   // Invalidate entries built before current summary quality rules
   const cacheUsable =
@@ -574,7 +590,9 @@ export async function fetchFeeds(options: {
     0,
     ...sourceIds.map((id) => {
       const def = sourceById.get(id);
-      return def ? feedCache.get(feedCacheKey(def))?.fetchedAt ?? 0 : 0;
+      if (!def) return 0;
+      const cached = feedCache.get(feedCacheKey(def));
+      return Math.max(cached?.fetchedAt ?? 0, cached?.collectionUpdatedAt ?? 0);
     })
   );
 
