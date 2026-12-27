@@ -484,6 +484,7 @@ test("Destinations panel surfaces a Notion auth_error as a distinct Reconnect ac
     { notion: [{ destinationId: "d1", itemId: "item-7", externalRef: null, lastDeliveredRevision: 0, status: "failed_auth", lastAttemptedAt: "2026-09-05T00:01:00.000Z", lastError: "token expired", lastHttpStatus: 401 }] },
   );
   render(<DestinationsPanel />);
+  fireEvent.click(screen.getByText("Sync destinations"));
 
   const reconnect = await screen.findByRole("link", { name: "Reconnect Notion ↗" });
   assert.equal(reconnect.getAttribute("href"), "/api/archive/destinations/notion/oauth/start");
@@ -499,10 +500,27 @@ test("Destinations panel shows an active Notion destination without a Reconnect 
     { id: "d2", kind: "notion", displayName: "Notion — Smoke", status: "active", config: { databaseId: "db1", workspaceName: "Smoke" }, createdAt: "2026-09-05T00:00:00.000Z" },
   ]);
   render(<DestinationsPanel />);
+  fireEvent.click(screen.getByText("Sync destinations"));
 
   assert.ok(await screen.findByText("Connected"));
   assert.equal(screen.queryByRole("link", { name: "Reconnect Notion ↗" }), null);
   assert.ok(screen.getByRole("button", { name: "Sync now" }));
+});
+
+test("Destinations panel makes 0 requests when collapsed or signed out", async () => {
+  const fetchCalls = [];
+  globalThis.fetch = async (url) => {
+    fetchCalls.push(String(url));
+    return new Response(JSON.stringify({ destinations: [] }), { status: 200 });
+  };
+  const { rerender } = render(<DestinationsPanel signedIn={true} />);
+  await Promise.resolve();
+  assert.equal(fetchCalls.length, 0, "0 requests while collapsed");
+
+  rerender(<DestinationsPanel signedIn={false} />);
+  fireEvent.click(screen.getByText("Sync destinations"));
+  await Promise.resolve();
+  assert.equal(fetchCalls.length, 0, "0 requests when signed out even if expanded");
 });
 
 test("Sources category hub reports category selection and exposes its selected state", () => {

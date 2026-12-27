@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useEffect } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { UserPrefs } from "@/lib/types";
@@ -97,17 +97,29 @@ export function SiteHeader({
     if (archivePersistence.status === "error") void retryArchive();
   };
 
-  const commandContext = prefs
-    ? {
-        prefs,
-        currentSection: section,
-        onPrefs: updatePrefs,
-        onOpenSettings: chrome.openSettings,
-        onExportPrefs: () => downloadPrefs(prefs),
-        onNavigate: (href: string) => router.push(href),
-        reader: chrome.readerSlash ?? undefined,
-      }
-    : null;
+  const handleExportPrefs = useCallback(() => {
+    if (prefs) downloadPrefs(prefs);
+  }, [prefs]);
+
+  const handleNavigate = useCallback((href: string) => {
+    router.push(href);
+  }, [router]);
+
+  const commandContext = useMemo(
+    () =>
+      prefs
+        ? {
+            prefs,
+            currentSection: section,
+            onPrefs: updatePrefs,
+            onOpenSettings: chrome.openSettings,
+            onExportPrefs: handleExportPrefs,
+            onNavigate: handleNavigate,
+            reader: chrome.readerSlash ?? undefined,
+          }
+        : null,
+    [prefs, section, updatePrefs, chrome.openSettings, handleExportPrefs, handleNavigate, chrome.readerSlash],
+  );
 
   return (
     <header className="site-header">

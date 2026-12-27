@@ -257,4 +257,37 @@ function SourceColumnInner({
   );
 }
 
-export const SourceColumn = memo(SourceColumnInner);
+function setsEqualForSource(
+  source: SourceFeed,
+  prevSet: Set<string> | undefined,
+  nextSet: Set<string> | undefined
+): boolean {
+  if (prevSet === nextSet) return true;
+  if (!prevSet || !nextSet) return false;
+  for (const article of source.articles) {
+    if (prevSet.has(article.id) !== nextSet.has(article.id)) return false;
+  }
+  return true;
+}
+
+function sourceColumnPropsEqual(prev: Props, next: Props): boolean {
+  return (
+    prev.source === next.source &&
+    prev.highlightQuery === next.highlightQuery &&
+    prev.showSummaries === next.showSummaries &&
+    prev.showAuthors === next.showAuthors &&
+    prev.showAges === next.showAges &&
+    prev.showEngagement === next.showEngagement &&
+    prev.onRetry === next.onRetry &&
+    prev.collapsed === next.collapsed &&
+    prev.onToggleCollapse === next.onToggleCollapse &&
+    prev.onToggleSeen === next.onToggleSeen &&
+    prev.onSave === next.onSave &&
+    prev.onShare === next.onShare &&
+    prev.onOpen === next.onOpen &&
+    setsEqualForSource(next.source, prev.savedArticleIds, next.savedArticleIds) &&
+    setsEqualForSource(next.source, prev.seenArticleIds, next.seenArticleIds)
+  );
+}
+
+export const SourceColumn = memo(SourceColumnInner, sourceColumnPropsEqual);

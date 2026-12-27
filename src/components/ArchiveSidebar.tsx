@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import Link from "next/link";
 import type { ArchiveCollection, ArchiveData, CollectionVisibility } from "@/lib/archive";
 import type { ContentSnapshotSummary, ArchiveRevisionSummary } from "@/lib/archive/archiveRecovery";
@@ -55,9 +56,25 @@ export function ArchiveSidebar({
   onOpenImport?: () => void;
   onOpenMobilePublish?: () => void;
 }) {
-  const namedCollections = data.collections.filter((collection) => collection.id !== "inbox");
-  const inbox = data.collections.find((collection) => collection.id === "inbox");
-  const itemCountIn = (id: string) => data.items.filter((item) => item.collectionIds.includes(id)).length;
+  const namedCollections = useMemo(
+    () => data.collections.filter((collection) => collection.id !== "inbox"),
+    [data.collections]
+  );
+  const inbox = useMemo(
+    () => data.collections.find((collection) => collection.id === "inbox"),
+    [data.collections]
+  );
+  const itemCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of data.items) {
+      for (const cid of item.collectionIds) {
+        counts.set(cid, (counts.get(cid) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [data.items]);
+  const itemCountIn = (id: string) => itemCounts.get(id) ?? 0;
+  const signedIn = auth.status === "ready" || auth.status === "needs-profile";
   return <aside className="archive-sidebar" aria-label="Archive collections">
     <div className="archive-sidebar-head"><span>Browse library</span><span>{data.items.length} saved</span></div>
     <nav className="archive-collection-nav" aria-label="Library views">
@@ -91,6 +108,6 @@ export function ArchiveSidebar({
       {contentSnapshots.length ? <div className="archive-snapshot-list">{contentSnapshots.map((snapshot) => <a key={snapshot.id} href={`/api/archive/snapshots/${snapshot.id}`}>Captured {snapshot.itemId} · {snapshot.status}</a>)}</div> : null}
       {auth.status === "signed-out" ? <><p className="archive-account-state" role="status">Not signed in — this archive stays on this device.</p><Link href="/signin?next=/archive">Sign in to sync ↗</Link></> : auth.status === "loading" ? <p className="archive-account-state" role="status">Checking sign-in…</p> : <><p className="archive-account-state" role="status">{auth.profile ? <>Signed in as <strong>@{auth.profile.handle}</strong></> : "Signed in"}{auth.user?.email ? ` · ${auth.user.email}` : ""}</p>{auth.profile ? <Link href={`/@${auth.profile.handle}?edit=1`}>Edit profile</Link> : null}<button type="button" onClick={() => void signOut()}>Sign out — keep local copy</button><button type="button" className="archive-danger" disabled={recoveryBusy || accountBusy} onClick={() => void deleteAccount()}>Delete cloud account…</button></>}
     </div></details>
-    <DestinationsPanel onNotice={onNotice} />
+    <DestinationsPanel onNotice={onNotice} signedIn={signedIn} />
   </aside>;
 }

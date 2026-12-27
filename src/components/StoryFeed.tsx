@@ -101,6 +101,7 @@ export function balanceStories(sources: SourceFeed[]): Story[] {
   for (const queue of queues.values()) queue.sort(compareRecent);
 
   const sourceCursor = new Map(topics.map((topic) => [topic, 0]));
+  const queueCursor = new Map<string, number>();
   const result: Story[] = [];
   while (result.length < stories.length) {
     let added = false;
@@ -110,9 +111,12 @@ export function balanceStories(sources: SourceFeed[]): Story[] {
       const start = sourceCursor.get(topic) ?? 0;
       for (let offset = 0; offset < ids.length; offset += 1) {
         const index = (start + offset) % ids.length;
-        const queue = queues.get(ids[index]!)!;
-        const story = queue.shift();
+        const sourceId = ids[index]!;
+        const queue = queues.get(sourceId)!;
+        const head = queueCursor.get(sourceId) ?? 0;
+        const story = queue[head];
         if (!story) continue;
+        queueCursor.set(sourceId, head + 1);
         result.push(story);
         sourceCursor.set(topic, (index + 1) % ids.length);
         added = true;

@@ -27,9 +27,11 @@ export function SourcesPanel({ prefs, onChange }: { prefs: UserPrefs; onChange: 
   const [unfollowError, setUnfollowError] = useState<string | null>(null);
   const { status } = useAuth();
   const signedIn = status === "ready" || status === "needs-profile";
-  const hidden = new Set(prefs.hiddenSources);
-  const enabledSources = allSources(prefs.customSources).filter((source) => prefs.sourceOrder.includes(source.id));
-  const orderedSources = orderByIds(enabledSources, prefs.sourceOrder);
+  const hidden = useMemo(() => new Set(prefs.hiddenSources), [prefs.hiddenSources]);
+  const orderedSources = useMemo(() => {
+    const enabledSources = allSources(prefs.customSources).filter((source) => prefs.sourceOrder.includes(source.id));
+    return orderByIds(enabledSources, prefs.sourceOrder);
+  }, [prefs.customSources, prefs.sourceOrder]);
   const collectionSources = useMemo(
     () => orderedSources.filter((source) => source.tags.includes(COLLECTION_SOURCE_TAG)),
     [orderedSources]
@@ -39,8 +41,9 @@ export function SourcesPanel({ prefs, onChange }: { prefs: UserPrefs; onChange: 
     [orderedSources]
   );
   const normalizedSourceQuery = sourceQuery.trim().toLowerCase();
-  const filteredSources = otherSources.filter((source) =>
-    `${source.name} ${source.topic}`.toLowerCase().includes(normalizedSourceQuery)
+  const filteredSources = useMemo(
+    () => otherSources.filter((source) => `${source.name} ${source.topic}`.toLowerCase().includes(normalizedSourceQuery)),
+    [otherSources, normalizedSourceQuery]
   );
 
   const publicationIds = useRef(new Map<string, string>());
@@ -49,7 +52,7 @@ export function SourcesPanel({ prefs, onChange }: { prefs: UserPrefs; onChange: 
     if (!signedIn) return;
     void (async () => {
       try {
-        const response = await fetch("/api/collections/followed", { credentials: "same-origin", cache: "no-store" });
+        const response = await fetch("/api/collections/followed?summary=1", { credentials: "same-origin", cache: "no-store" });
         if (!response.ok) return;
         const body = await response.json() as { publications: { id: string; slug: string }[] };
         const next = new Map<string, string>();

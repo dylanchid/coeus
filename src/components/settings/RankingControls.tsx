@@ -110,6 +110,17 @@ export function RankingControls({ prefs, orderedSources, onChange }: {
   const nonemptyLineCount = rulesText.split(/\r?\n/).filter((line) => line.trim()).length;
   const validRuleCount = parsedRules.length;
 
+  const formattedPrefsRules = useMemo(
+    () => formatKeywordRules(prefs.keywordRules),
+    [prefs.keywordRules]
+  );
+
+  useEffect(() => {
+    if (parseTimeout.current === null && formatKeywordRules(parsedRules) !== formattedPrefsRules) {
+      setRulesText(formattedPrefsRules);
+    }
+  }, [formattedPrefsRules, parsedRules]);
+
   useEffect(() => {
     return () => {
       if (parseTimeout.current !== null) window.clearTimeout(parseTimeout.current);
