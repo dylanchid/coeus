@@ -42,7 +42,8 @@ export async function GET(request: Request): Promise<Response> {
     return new Response(new Uint8Array(image.body).buffer, {
       headers: {
         "Content-Type": image.contentType,
-        "Cache-Control": "private, max-age=86400",
+        "Content-Length": String(image.body.byteLength),
+        "Cache-Control": "private, max-age=3600",
         "X-Content-Type-Options": "nosniff",
         // Belt and braces: even if a non-image slips the content-type check it
         // cannot execute or reach the network when rendered.

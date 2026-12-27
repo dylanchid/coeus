@@ -1,6 +1,8 @@
 import { createReaderView } from "@/lib/articles/articlePreview.server";
 import { consumeFeedRefreshBudget } from "@/lib/feeds/feedRefreshGuard.server";
+import { signReaderViewImages } from "@/lib/imageProxySignature.server";
 import { instrument, requestCorrelationId } from "@/lib/serverLog";
+import { requiredEnvironment } from "@/lib/supabase.server";
 
 export const dynamic = "force-dynamic";
 
@@ -30,8 +32,9 @@ export async function GET(request: Request): Promise<Response> {
   if (result.decision.allowed === false) return unavailable(result.decision.reason);
   if (!result.reader) return unavailable("unavailable");
 
+  const secret = requiredEnvironment("ARTICLE_PREVIEW_IMAGE_SECRET");
   return Response.json(
-    { ok: true, reader: result.reader },
+    { ok: true, reader: signReaderViewImages(result.reader, secret) },
     { headers: { "Cache-Control": "private, max-age=3600" } },
   );
 }

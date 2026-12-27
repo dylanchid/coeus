@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { signPreviewImageUrl, verifyPreviewImageUrl } from "./imageProxySignature.server.ts";
+import {
+  PREVIEW_IMAGE_SIGNATURE_BUCKET_MS,
+  signPreviewImageUrl,
+  signReaderViewImages,
+  verifyPreviewImageUrl,
+} from "./imageProxySignature.server.ts";
 
 const SECRET = "test-image-proxy-secret";
 const REMOTE = "https://publisher.example/og.png";
@@ -44,4 +49,48 @@ test("a malformed signature is rejected without throwing", () => {
 
 test("a non-finite expiry is rejected", () => {
   assert.equal(verifyPreviewImageUrl(REMOTE, Number.NaN, "anything", SECRET), false);
+});
+
+test("signatures are quantized into cache-friendly time buckets", () => {
+  const base = 1_700_000_000_000;
+  const bucketStart = Math.floor(base / PREVIEW_IMAGE_SIGNATURE_BUCKET_MS) * PREVIEW_IMAGE_SIGNATURE_BUCKET_MS;
+  const first = signPreviewImageUrl(REMOTE, SECRET, bucketStart + 1_000);
+  const second = signPreviewImageUrl(REMOTE, SECRET, bucketStart + 60_000);
+  assert.equal(first.expires, second.expires);
+  assert.equal(first.signature, second.signature);
+});
+
+test("signReaderViewImages signs leadImage and inline contentHtml proxy URLs", () => {
+  const now = 1_700_000_000_000;
+  const encoded = encodeURIComponent(REMOTE);
+  const reader = {
+    leadImage: `/api/article-preview/image?url=${encoded}`,
+    contentHtml: `<p>Hello <img src="/api/article-preview/image?url=${encoded}" alt="lead" loading="lazy"></p>`,
+  };
+  const signed = signReaderViewImages(reader, SECRET, now);
+  assert.ok(signed.leadImage);
+  const leadParams = new URL(signed.leadImage, "https://coeus.invalid").searchParams;
+  assert.equal(
+    verifyPreviewImageUrl(
+      leadParams.get("url"),
+      Number(leadParams.get("expires")),
+      leadParams.get("signature"),
+      SECRET,
+      now,
+    ),
+    true,
+  );
+  const match = /src="([^"]+)"/.exec(signed.contentHtml);
+  assert.ok(match?.[1]);
+  const inlineParams = new URL(match[1].replaceAll("&amp;", "&"), "https://coeus.invalid").searchParams;
+  assert.equal(
+    verifyPreviewImageUrl(
+      inlineParams.get("url"),
+      Number(inlineParams.get("expires")),
+      inlineParams.get("signature"),
+      SECRET,
+      now,
+    ),
+    true,
+  );
 });

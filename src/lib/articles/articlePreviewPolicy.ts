@@ -1,3 +1,5 @@
+import { BoundedCache } from "../feeds/feedCache.ts";
+
 export const PREVIEW_AGENT = "CoeusPreview";
 
 export function isPreviewOptedOut(hostname: string, domains: string[]): boolean {
@@ -9,10 +11,11 @@ export function isPreviewOptedOut(hostname: string, domains: string[]): boolean 
 }
 
 type RobotsRule = { allow: boolean; path: string };
-type RobotsGroup = { agents: string[]; rules: RobotsRule[] };
+export type RobotsGroup = { agents: string[]; rules: RobotsRule[] };
+export type RobotsPolicy = RobotsGroup[];
 const PREVIEW_BLOCKING_DIRECTIVES = new Set(["none", "noindex", "noimageindex", "nosnippet", "noarchive", "no-preview"]);
 
-function robotsGroups(text: string): RobotsGroup[] {
+export function parseRobotsPolicy(text: string): RobotsPolicy {
   const groups: RobotsGroup[] = [];
   let group: RobotsGroup | null = null;
   for (const rawLine of text.split(/\r?\n/)) {
@@ -41,11 +44,10 @@ function ruleMatches(path: string, rule: string): boolean {
   return new RegExp(`^${escaped}${anchored ? "$" : ""}`).test(path);
 }
 
-/** Implements the Allow/Disallow precedence needed for CoeusPreview robots compliance. */
-export function robotsAllowsUrl(robotsText: string, url: URL, userAgent = PREVIEW_AGENT): boolean {
+/** Evaluates a pre-parsed robots policy for a specific URL and user-agent. */
+export function robotsPolicyAllowsUrl(groups: RobotsPolicy, url: URL, userAgent = PREVIEW_AGENT): boolean {
   const target = `${url.pathname}${url.search}`;
   const agent = userAgent.toLowerCase();
-  const groups = robotsGroups(robotsText);
   const exact = groups.filter((group) => group.agents.includes(agent));
   const wildcard = groups.filter((group) => group.agents.includes("*"));
   const applicable = exact.length ? exact : wildcard;
@@ -53,6 +55,61 @@ export function robotsAllowsUrl(robotsText: string, url: URL, userAgent = PREVIE
   if (!matches.length) return true;
   matches.sort((a, b) => b.path.length - a.path.length || Number(b.allow) - Number(a.allow));
   return matches[0].allow;
+}
+
+/** Implements the Allow/Disallow precedence needed for CoeusPreview robots compliance. */
+export function robotsAllowsUrl(robotsText: string, url: URL, userAgent = PREVIEW_AGENT): boolean {
+  return robotsPolicyAllowsUrl(parseRobotsPolicy(robotsText), url, userAgent);
+}
+
+export type CachedRobotsEntry = {
+  checkedAt: number;
+  ttlMs: number;
+  policy: RobotsPolicy | "allow-all" | "deny-all";
+};
+
+/**
+ * Per-origin cache of parsed robots.txt rules so one origin fetch serves all
+ * paths on that host while evaluating Allow/Disallow rules per URL path.
+ */
+export class RobotsPolicyCache {
+  private readonly cache = new BoundedCache<string, CachedRobotsEntry>(300);
+  private readonly ttlMs: number;
+  private readonly failureTtlMs: number;
+
+  constructor(ttlMs = 60 * 60 * 1_000, failureTtlMs = 60 * 1_000) {
+    this.ttlMs = ttlMs;
+    this.failureTtlMs = failureTtlMs;
+  }
+
+  async allows(url: URL, fetchRobots: (url: URL) => Promise<Response>, now = Date.now()): Promise<boolean> {
+    const cached = this.cache.get(url.origin);
+    if (cached && now - cached.checkedAt < cached.ttlMs) {
+      return this.evaluate(cached.policy, url);
+    }
+    try {
+      const response = await fetchRobots(url);
+      if (response.status === 404) {
+        this.cache.set(url.origin, { checkedAt: now, ttlMs: this.ttlMs, policy: "allow-all" });
+        return true;
+      }
+      if (response.ok) {
+        const policy = parseRobotsPolicy(await response.text());
+        this.cache.set(url.origin, { checkedAt: now, ttlMs: this.ttlMs, policy });
+        return robotsPolicyAllowsUrl(policy, url);
+      }
+    } catch {
+      // Fail closed briefly on transient errors without locking out the origin for 1h.
+    }
+    this.cache.set(url.origin, { checkedAt: now, ttlMs: this.failureTtlMs, policy: "deny-all" });
+    return false;
+  }
+
+  private evaluate(policy: CachedRobotsEntry["policy"], url: URL): boolean {
+    if (policy === "allow-all") return true;
+    if (policy === "deny-all") return false;
+    return robotsPolicyAllowsUrl(policy, url);
+  }
 }
 
 function xRobotsTagDisallowsPreview(value: string): boolean {

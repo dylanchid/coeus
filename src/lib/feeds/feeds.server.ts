@@ -24,7 +24,25 @@ import {
   vetCachedSummary,
 } from "./summary";
 import { BoundedCache, feedCacheKey } from "./feedCache";
-import { getSharedFeedCacheStore } from "./feedCacheStore.server";
+import { SupabaseFeedCacheStore, type SharedFeedCacheStore } from "./feedCacheStore.server";
+
+let sharedCacheStore: SharedFeedCacheStore | null | undefined;
+
+function getSharedFeedCacheStore(): SharedFeedCacheStore | null {
+  if (sharedCacheStore !== undefined) return sharedCacheStore;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) {
+    sharedCacheStore = null;
+    return null;
+  }
+  try {
+    sharedCacheStore = new SupabaseFeedCacheStore(createAdminSupabaseClient());
+  } catch {
+    sharedCacheStore = null;
+  }
+  return sharedCacheStore;
+}
 
 const parser = new Parser({
   timeout: 6_000,
@@ -41,6 +59,8 @@ const parser = new Parser({
 const CACHE_MAX_ITEMS = 50;
 /** Fresh cache: serve without network. */
 const CACHE_FRESH_MS = 3 * 60 * 1000;
+/** Short negative-cache window for transient empty feed errors. */
+const CACHE_ERROR_FRESH_MS = 30 * 1000;
 /** Stale-but-usable: serve immediately, revalidate in background. */
 const CACHE_STALE_MS = 20 * 60 * 1000;
 /** Bound process memory even if clients submit endlessly distinct custom URLs. */
@@ -326,13 +346,15 @@ async function hydrateL1FromSharedCache(
   }
 
   if (!missingKeys.length) return;
-  const rows = await shared.readMany(missingKeys).catch(() => new Map<string, unknown>());
+  const minFetchedAt = now - CACHE_STALE_MS;
+  const rows = await shared.readMany(missingKeys, minFetchedAt).catch(() => new Map<string, unknown>());
   for (const [key, raw] of rows) {
     if (!raw || typeof raw !== "object") continue;
     const entry = raw as Partial<CacheEntry>;
     if (
       entry.summaryQuality !== SUMMARY_QUALITY_VERSION ||
       typeof entry.fetchedAt !== "number" ||
+      now - entry.fetchedAt >= CACHE_STALE_MS ||
       !Array.isArray(entry.articles)
     ) {
       continue;
@@ -378,26 +400,32 @@ function getOrFetchEntry(sourceId: string, forceRefresh: boolean, sourceById: Ma
 
   if (!forceRefresh && cacheUsable && cached) {
     const age = now - cached.fetchedAt;
-    if (age < CACHE_FRESH_MS) {
+    const isEmptyError = Boolean(cached.error && !cached.articles.length);
+    const freshWindow = isEmptyError ? CACHE_ERROR_FRESH_MS : CACHE_FRESH_MS;
+    if (age < freshWindow) {
       return { entry: cached, promise: null, fromCache: true, revalidating: false };
     }
-    if (age < CACHE_STALE_MS) {
+    if (!isEmptyError && age < CACHE_STALE_MS) {
       // Stale-while-revalidate
       let promise = inflight.get(cacheKey) ?? null;
       if (!promise) {
         promise = networkFetch(sourceId, sourceById).then((entry) => {
-          // Keep previous good data if revalidate fails empty with error
+          // Keep previous good data if revalidate fails empty with error, but
+          // allow revalidation again after CACHE_ERROR_FRESH_MS instead of masking forever.
           if (entry.error && cached.articles.length && !entry.articles.length) {
-            const merged = { ...cached, fetchedAt: Date.now() };
+            const backoffFetchedAt = Math.max(
+              cached.fetchedAt,
+              Date.now() - CACHE_FRESH_MS + CACHE_ERROR_FRESH_MS
+            );
+            const merged = { ...cached, fetchedAt: backoffFetchedAt };
             feedCache.set(cacheKey, merged);
-            persistToSharedCache(cacheKey, merged);
-            inflight.delete(cacheKey);
             return merged;
           }
           feedCache.set(cacheKey, entry);
           persistToSharedCache(cacheKey, entry);
-          inflight.delete(cacheKey);
           return entry;
+        }).finally(() => {
+          inflight.delete(cacheKey);
         });
         inflight.set(cacheKey, promise);
       }
@@ -410,8 +438,9 @@ function getOrFetchEntry(sourceId: string, forceRefresh: boolean, sourceById: Ma
     promise = networkFetch(sourceId, sourceById).then((entry) => {
       feedCache.set(cacheKey, entry);
       persistToSharedCache(cacheKey, entry);
-      inflight.delete(cacheKey);
       return entry;
+    }).finally(() => {
+      inflight.delete(cacheKey);
     });
     inflight.set(cacheKey, promise);
   }

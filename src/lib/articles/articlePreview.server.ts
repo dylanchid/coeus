@@ -8,18 +8,25 @@ import type { ReaderView } from "./readerView.ts";
 import { compatibilityFromHeaders, embedCompatibilityCache } from "./embedCompatibility.server.ts";
 import { fetchSafeContent } from "../safeContentFetch.server.ts";
 import { fetchValidatedHttps, validatedHttpsUrl, type AddressResolver } from "../safeOutboundFetch.server.ts";
-import { isPreviewOptedOut, pageAppearsAccessRestricted, pageDisallowsPreview, PREVIEW_AGENT, robotsAllowsUrl } from "./articlePreviewPolicy.ts";
+import {
+  isPreviewOptedOut,
+  pageAppearsAccessRestricted,
+  pageDisallowsPreview,
+  PREVIEW_AGENT,
+  RobotsPolicyCache,
+} from "./articlePreviewPolicy.ts";
 
 // This module deliberately omits `import "server-only"`: its policy functions
 // are unit-tested by Node's strip-types runner. Keep browser/network callers server-only.
 
 const ROBOTS_MAX_BYTES = 512 * 1024;
 const ROBOTS_CACHE_MS = 60 * 60 * 1_000;
+const ROBOTS_FAILURE_CACHE_MS = 60 * 1_000;
 const MAX_PREVIEW_IMAGE_BYTES = 2 * 1024 * 1024;
 const CARD_CACHE_MS = 60 * 60 * 1_000;
 const cardCache = new BoundedCache<string, { createdAt: number; card: ArticleCard }>(200);
 const readerCache = new BoundedCache<string, { createdAt: number; view: ReaderView }>(200);
-const robotsCache = new BoundedCache<string, { checkedAt: number; allowed: boolean }>(300);
+const robotsPolicyCache = new RobotsPolicyCache(ROBOTS_CACHE_MS, ROBOTS_FAILURE_CACHE_MS);
 
 export type PreviewDecision =
   | { allowed: true }
@@ -33,11 +40,8 @@ function configuredOptOutDomains(): string[] {
 }
 
 async function robotsAllows(url: URL, resolve: AddressResolver = lookup): Promise<boolean> {
-  const cacheKey = url.origin;
-  const cached = robotsCache.get(cacheKey);
-  if (cached && Date.now() - cached.checkedAt < ROBOTS_CACHE_MS) return cached.allowed;
-  try {
-    let { url: robotsUrl, address, family } = await validatedHttpsUrl(new URL("/robots.txt", url).toString(), resolve);
+  return robotsPolicyCache.allows(url, async (targetUrl) => {
+    let { url: robotsUrl, address, family } = await validatedHttpsUrl(new URL("/robots.txt", targetUrl).toString(), resolve);
     for (let redirects = 0; redirects <= 5; redirects += 1) {
       const response = await fetchValidatedHttps(robotsUrl, address, family, {
         redirect: "manual",
@@ -50,16 +54,10 @@ async function robotsAllows(url: URL, resolve: AddressResolver = lookup): Promis
         ({ url: robotsUrl, address, family } = await validatedHttpsUrl(new URL(location, robotsUrl).toString(), resolve));
         continue;
       }
-      // A missing robots file permits ordinary crawling. Other failures fail closed.
-      const allowed = response.status === 404 || (response.ok && robotsAllowsUrl(await response.text(), url));
-      robotsCache.set(cacheKey, { checkedAt: Date.now(), allowed });
-      return allowed;
+      return response;
     }
-  } catch {
-    // Avoid producing a preview when we cannot establish publisher policy.
-  }
-  robotsCache.set(cacheKey, { checkedAt: Date.now(), allowed: false });
-  return false;
+    throw new Error("Too many robots.txt redirects");
+  });
 }
 
 /**

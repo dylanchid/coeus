@@ -6,6 +6,7 @@ import {
   pageAppearsAccessRestricted,
   pageDisallowsPreview,
   robotsAllowsUrl,
+  RobotsPolicyCache,
 } from "./articlePreviewPolicy.ts";
 
 test("preview domain opt-out covers the named domain and its subdomains only", () => {
@@ -40,4 +41,22 @@ test("structured access declarations use the JSON-LD boolean value", () => {
   const paidArticle = '<script type="application/ld+json">{"@type":"NewsArticle","isAccessibleForFree":false}</script>';
   assert.equal(pageAppearsAccessRestricted(freeArticle, new Headers()), false);
   assert.equal(pageAppearsAccessRestricted(paidArticle, new Headers()), true);
+});
+
+test("RobotsPolicyCache caches parsed origin rules and evaluates each path independently", async () => {
+  let fetches = 0;
+  const cache = new RobotsPolicyCache();
+  const fetchRobots = async () => {
+    fetches += 1;
+    return new Response("User-agent: *\nDisallow: /private/\nAllow: /public/", { status: 200 });
+  };
+
+  const first = await cache.allows(new URL("https://cached-rules.example/public/story"), fetchRobots);
+  const second = await cache.allows(new URL("https://cached-rules.example/private/story"), fetchRobots);
+  const third = await cache.allows(new URL("https://cached-rules.example/other/story"), fetchRobots);
+
+  assert.equal(first, true);
+  assert.equal(second, false);
+  assert.equal(third, true);
+  assert.equal(fetches, 1);
 });
