@@ -48,6 +48,7 @@ export function buildCollectionSourceDef(input: {
     cadence: "daily",
     depth: "mixed",
     defaultRank: 50,
+    kind: "collection",
   };
 }
 

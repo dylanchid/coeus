@@ -204,6 +204,8 @@ const feedCache = new BoundedCache<string, CacheEntry>(CACHE_MAX_FEEDS);
 /** In-flight de-dupe so concurrent requests share one network fetch. */
 const inflight = new BoundedCache<string, Promise<CacheEntry>>(CACHE_MAX_FEEDS);
 
+const collectionInvalidatedAt = new Map<string, number>();
+
 /** Drop a published collection feed from the L1 cache after publish/unpublish. */
 export function invalidateCollectionFeedCache(slug: string): void {
   const id = collectionSourceId(slug);
@@ -211,6 +213,7 @@ export function invalidateCollectionFeedCache(slug: string): void {
   const key = feedCacheKey({ id, feedUrl });
   feedCache.delete(key);
   inflight.delete(key);
+  collectionInvalidatedAt.set(slug, Date.now());
 }
 
 function ageLabel(iso: string | null): string {
@@ -425,8 +428,12 @@ function getOrFetchEntry(
     }
     let promise = inflight.get(cacheKey);
     if (!promise) {
+      const fetchStartedAt = Date.now();
       promise = networkFetchCollection(collectionSlug, sourceId).then((entry) => {
-        feedCache.set(cacheKey, entry);
+        const invalidatedAt = collectionInvalidatedAt.get(collectionSlug) ?? 0;
+        if (invalidatedAt <= fetchStartedAt) {
+          feedCache.set(cacheKey, entry);
+        }
         return entry;
       }).finally(() => {
         inflight.delete(cacheKey);

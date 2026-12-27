@@ -79,7 +79,7 @@ export function usePreferencesProvider(): PreferencesProviderSlices {
       prefsRef.current = loaded;
       setPrefs(loaded);
     });
-    const syncUpdate = () => setSync(prefsStore.getSyncState());
+    const syncUpdate = () => active && setSync(prefsStore.getSyncState());
     window.addEventListener("coeus:prefs-sync", syncUpdate);
     return () => {
       active = false;

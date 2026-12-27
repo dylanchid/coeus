@@ -74,7 +74,7 @@ export function useArchiveProvider(): ArchiveProviderSlices {
       archiveRef.current = loaded;
       setArchive(loaded);
     });
-    const syncUpdate = () => setSync(repository.getSyncState());
+    const syncUpdate = () => active && setSync(repository.getSyncState());
     window.addEventListener("coeus:archive-sync", syncUpdate);
     return () => {
       active = false;

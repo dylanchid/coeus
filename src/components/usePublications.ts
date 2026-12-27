@@ -40,10 +40,5 @@ export function usePublications(requestJson: RequestJson, onNotice: (notice: str
     } catch (error) { onNotice(error instanceof Error ? error.message : "Unpublishing failed"); }
     finally { setPublishBusy(false); }
   };
-  return {
-    publications: signedIn ? publications : [],
-    publishBusy,
-    publishCollection,
-    unpublishCollection,
-  };
+  return { publications, publishBusy, publishCollection, unpublishCollection };
 }
