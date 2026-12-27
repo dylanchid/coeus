@@ -444,6 +444,7 @@ main {
 }
 
 /* —— Public look pin (look-1): Archive Paper light on canonical public routes —— */
+html[data-theme][data-palette][data-font]:has(.surface-public),
 .surface-public,
 .public-collection-page,
 .profile-page,
@@ -464,6 +465,7 @@ main {
   --error: #8b1e1e;
   --font: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-display: var(--font);
+  --font-public-title: var(--font-newsreader), Georgia, serif;
   color-scheme: light;
 }
 .surface-public {

@@ -193,9 +193,11 @@ export function SourcesApp() {
   }, [view, query, category, language, region, sourceType, cadence, sort]);
 
   const enabled = ready ? new Set(prefs.sourceOrder) : new Set<string>();
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => { setHydrated(true); }, []);
   const directoryRef = useRef<HTMLOListElement>(null);
   const [directoryScrollMargin, setDirectoryScrollMargin] = useState(0);
-  const virtualizeDirectory = filtered.length > DIRECTORY_VIRTUALIZE_THRESHOLD;
+  const virtualizeDirectory = hydrated && filtered.length > DIRECTORY_VIRTUALIZE_THRESHOLD;
 
   useLayoutEffect(() => {
     if (!virtualizeDirectory || !directoryRef.current) return;
