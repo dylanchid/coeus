@@ -34,7 +34,10 @@ function configured(): boolean {
 }
 
 /** Reads a short-lived private Blob entry. Local development works without a Blob store. */
-export async function getCachedReaderView(urlValue: string): Promise<ReaderView | null> {
+export async function getCachedReaderView(
+  urlValue: string,
+  options: { scheduleBackground?: (task: () => Promise<void>) => void } = {},
+): Promise<ReaderView | null> {
   if (!configured()) return null;
   const pathname = readerViewCachePath(urlValue);
   if (!pathname) return null;
@@ -43,7 +46,12 @@ export async function getCachedReaderView(urlValue: string): Promise<ReaderView 
     if (!result || result.statusCode !== 200 || !result.stream) return null;
     const cached = await new Response(result.stream).json() as CachedReaderView;
     if (!cached || cached.expiresAt <= Date.now() || !cached.reader) {
-      void del(pathname).catch(() => undefined);
+      const cleanup = () => del(pathname).catch(() => undefined);
+      if (options.scheduleBackground) {
+        options.scheduleBackground(cleanup);
+      } else {
+        void cleanup();
+      }
       return null;
     }
     return cached.reader;

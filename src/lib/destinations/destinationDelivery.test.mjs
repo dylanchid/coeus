@@ -117,3 +117,26 @@ test("runDestinationDelivery stops the batch on the first auth failure", async (
   assert.equal(outcomes[0].result.ok, true);
   assert.equal(outcomes[1].result.authError, true);
 });
+
+test("runDestinationDelivery stops immediately on 429 rate limit or 5xx error", async () => {
+  for (const httpStatus of [429, 503]) {
+    const snapshot = createInitialSyncSnapshot(createDemoArchive());
+    const calls = [];
+    const adapter = {
+      async pushUpsert(item) {
+        calls.push(item.id);
+        if (calls.length === 2) return { ok: false, httpStatus, error: `HTTP ${httpStatus}` };
+        return { ok: true, externalRef: `ext-${item.id}` };
+      },
+      async pushDelete() {
+        throw new Error("not expected in this test");
+      },
+    };
+
+    const outcomes = await runDestinationDelivery(snapshot, [], adapter);
+    assert.equal(calls.length, 2);
+    assert.equal(outcomes.length, 2);
+    assert.equal(outcomes[0].result.ok, true);
+    assert.equal(outcomes[1].result.httpStatus, httpStatus);
+  }
+});

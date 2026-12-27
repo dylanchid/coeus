@@ -3,6 +3,7 @@
 import { memo, useMemo } from "react";
 import { formatEngagement } from "@/lib/conversations/engagement";
 import { rankStories, type RankingReason } from "@/lib/feeds/ranking";
+import { compileHighlightRegex, splitHighlightParts } from "@/lib/feeds/search";
 import type {
   Article,
   HomeViewId,
@@ -123,21 +124,13 @@ export function balanceStories(sources: SourceFeed[]): Story[] {
   return result;
 }
 
-function compileHighlightRegex(terms: string[]): RegExp | null {
-  const tokens = [...new Set(terms.map((term) => term.trim()).filter(Boolean))]
-    .sort((a, b) => b.length - a.length)
-    .map((token) => token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (!tokens.length) return null;
-  return new RegExp(`(${tokens.join("|")})`, "gi");
-}
-
 function highlightWithRegex(text: string, re: RegExp | null) {
   if (!re) return text;
-  return text.split(re).map((part, index) =>
-    index % 2 === 1 ? (
-      <mark key={index}>{part}</mark>
+  return splitHighlightParts(text, re).map((part, index) =>
+    part.match ? (
+      <mark key={index}>{part.text}</mark>
     ) : (
-      <span key={index}>{part}</span>
+      <span key={index}>{part.text}</span>
     )
   );
 }

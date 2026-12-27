@@ -6,6 +6,7 @@ import { parseCollectionSourceId } from "@/lib/feeds/collectionSource";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { formatEngagement } from "@/lib/conversations/engagement";
+import { compileHighlightRegex, splitHighlightParts } from "@/lib/feeds/search";
 import type { Article, SourceFeed } from "@/lib/types";
 import { ExternalLinkHint } from "./ExternalLinkHint";
 
@@ -51,23 +52,13 @@ function EngagementChip({
   return <span className="engagement">{label}</span>;
 }
 
-function highlight(text: string, query: string) {
-  const q = query.trim();
-  if (!q) return text;
-  const tokens = q
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (!tokens.length) return text;
-  const re = new RegExp(`(${tokens.join("|")})`, "gi");
-  const parts = text.split(re);
-  const tokenSet = new Set(tokens.map((t) => t.toLowerCase()));
-  return parts.map((part, i) =>
-    tokenSet.has(part.toLowerCase()) ? (
-      <mark key={i}>{part}</mark>
+function highlightWithRegex(text: string, re: RegExp | null) {
+  if (!re) return text;
+  return splitHighlightParts(text, re).map((part, index) =>
+    part.match ? (
+      <mark key={index}>{part.text}</mark>
     ) : (
-      <span key={i}>{part}</span>
+      <span key={index}>{part.text}</span>
     )
   );
 }
@@ -109,7 +100,10 @@ function SourceColumnInner({
     [transform, transition, isDragging]
   );
 
-  const q = highlightQuery.trim();
+  const highlightRe = useMemo(() => {
+    const terms = highlightQuery.trim().split(/\s+/).filter(Boolean);
+    return compileHighlightRegex(terms);
+  }, [highlightQuery]);
   const collectionSlug = source.kind === "collection" ? parseCollectionSourceId(source.id) : null;
 
   const handleRetry = async () => {
@@ -214,7 +208,7 @@ function SourceColumnInner({
               event.preventDefault();
               onOpen(a, source.name, source.homeUrl, source.topic);
             }}>
-              {q ? highlight(a.title, q) : a.title}<ExternalLinkHint />
+              {highlightRe ? highlightWithRegex(a.title, highlightRe) : a.title}<ExternalLinkHint />
             </a>
             <div className="story-row-meta">
               {showAges && a.ageLabel ? (
@@ -251,7 +245,7 @@ function SourceColumnInner({
             </div>
             {showSummaries && a.summary ? (
               <p className="summary">
-                {q ? highlight(a.summary, q) : a.summary}
+                {highlightRe ? highlightWithRegex(a.summary, highlightRe) : a.summary}
               </p>
             ) : null}
           </li>

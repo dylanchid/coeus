@@ -317,11 +317,22 @@ async function networkFetch(sourceId: string, sourceById: Map<string, SourceDef>
   }
 }
 
-function persistToSharedCache(cacheKey: string, entry: CacheEntry): void {
+type BackgroundScheduler = (task: () => Promise<void>) => void;
+
+function persistToSharedCache(
+  cacheKey: string,
+  entry: CacheEntry,
+  scheduleBackground?: BackgroundScheduler,
+): void {
   if (entry.error && !entry.articles.length) return;
   const shared = getSharedFeedCacheStore();
   if (!shared) return;
-  void shared.write(cacheKey, entry, entry.fetchedAt).catch(() => {});
+  const write = () => shared.write(cacheKey, entry, entry.fetchedAt).catch(() => {});
+  if (scheduleBackground) {
+    scheduleBackground(write);
+  } else {
+    void write();
+  }
 }
 
 async function hydrateL1FromSharedCache(
@@ -363,7 +374,12 @@ async function hydrateL1FromSharedCache(
   }
 }
 
-function getOrFetchEntry(sourceId: string, forceRefresh: boolean, sourceById: Map<string, SourceDef>): {
+function getOrFetchEntry(
+  sourceId: string,
+  forceRefresh: boolean,
+  sourceById: Map<string, SourceDef>,
+  scheduleBackground?: BackgroundScheduler,
+): {
   entry: CacheEntry | null;
   promise: Promise<CacheEntry> | null;
   fromCache: boolean;
@@ -422,7 +438,7 @@ function getOrFetchEntry(sourceId: string, forceRefresh: boolean, sourceById: Ma
             return merged;
           }
           feedCache.set(cacheKey, entry);
-          persistToSharedCache(cacheKey, entry);
+          persistToSharedCache(cacheKey, entry, scheduleBackground);
           return entry;
         }).finally(() => {
           inflight.delete(cacheKey);
@@ -437,7 +453,7 @@ function getOrFetchEntry(sourceId: string, forceRefresh: boolean, sourceById: Ma
   if (!promise) {
     promise = networkFetch(sourceId, sourceById).then((entry) => {
       feedCache.set(cacheKey, entry);
-      persistToSharedCache(cacheKey, entry);
+      persistToSharedCache(cacheKey, entry, scheduleBackground);
       return entry;
     }).finally(() => {
       inflight.delete(cacheKey);
@@ -516,12 +532,13 @@ export async function fetchFeeds(options: {
   hours: number;
   forceRefresh?: boolean;
   customSources?: SourceDef[];
+  scheduleBackground?: BackgroundScheduler;
 }): Promise<{
   sources: SourceFeed[];
   updatedAt: string;
   cache: { hits: number; misses: number; revalidating: number };
 }> {
-  const { sourceIds, limit, hours, forceRefresh = false, customSources = [] } = options;
+  const { sourceIds, limit, hours, forceRefresh = false, customSources = [], scheduleBackground } = options;
   const sourceById = sourceByIdMap(customSources);
   if (!forceRefresh) {
     await hydrateL1FromSharedCache(sourceIds, sourceById);
@@ -534,11 +551,17 @@ export async function fetchFeeds(options: {
     const { entry, promise, fromCache, revalidating: rev } = getOrFetchEntry(
       id,
       forceRefresh,
-      sourceById
+      sourceById,
+      scheduleBackground,
     );
     if (fromCache && entry) {
       hits++;
-      if (rev) revalidating++;
+      if (rev) {
+        revalidating++;
+        if (promise && scheduleBackground) {
+          scheduleBackground(() => promise.then(() => undefined).catch(() => undefined));
+        }
+      }
       // Fire-and-forget revalidation; don't wait
       return materialize(id, entry, limit, hours, sourceById);
     }

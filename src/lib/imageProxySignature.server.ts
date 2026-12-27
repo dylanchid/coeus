@@ -59,6 +59,25 @@ export function signReaderViewImages<T extends { leadImage: string | null; conte
   return { ...reader, leadImage, contentHtml };
 }
 
+/** Signs `imageUrl` and `faviconUrl` on an ArticleCard for `/api/article-preview/card` or fallback. */
+export function signArticleCardImages<T extends { imageUrl: string | null; faviconUrl: string | null }>(
+  card: T,
+  secret: string,
+  now = Date.now(),
+): T {
+  const proxied = (remote: string | null): string | null => {
+    if (!remote) return null;
+    const { expires, signature } = signPreviewImageUrl(remote, secret, now);
+    const params = new URLSearchParams({ url: remote, expires: String(expires), signature });
+    return `/api/article-preview/image?${params.toString()}`;
+  };
+  return {
+    ...card,
+    imageUrl: proxied(card.imageUrl),
+    faviconUrl: proxied(card.faviconUrl),
+  };
+}
+
 /** Verify a signed remote image URL, rejecting bad signatures, malformed expiries, and expired links. */
 export function verifyPreviewImageUrl(
   remoteUrl: string,

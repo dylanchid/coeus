@@ -191,6 +191,30 @@ test("a 429 is retried before it is finally mapped to a retryable failure", asyn
   assert.deepEqual(result, { ok: false, httpStatus: 429, error: "Notion rate limit exceeded" });
 });
 
+test("pushUpsert un-archives and updates existing pages and rewrites body", async () => {
+  const { fetcher, calls } = fetcherFromScript([
+    jsonResponse({ id: "page-1" }),
+    jsonResponse({ results: [{ id: "block-1", type: "paragraph" }] }),
+    jsonResponse({ id: "block-1" }),
+  ]);
+  const adapter = new NotionAdapter(CONFIG, "token", fetcher);
+  const result = await adapter.pushUpsert(ITEM, "page-1");
+
+  assert.equal(calls[0].method, "PATCH");
+  assert.deepEqual(calls[0].body, {
+    archived: false,
+    properties: { Name: { title: [{ text: { content: ITEM.title } }] } },
+  });
+  assert.deepEqual(result, { ok: true, externalRef: "page-1", httpStatus: 200 });
+});
+
+test("pushDelete treats 404 as already archived", async () => {
+  const { fetcher } = fetcherFromScript([jsonResponse({ message: "Could not find page" }, 404)]);
+  const adapter = new NotionAdapter(CONFIG, "token", fetcher);
+  const result = await adapter.pushDelete(ITEM.id, "page-missing");
+  assert.deepEqual(result, { ok: true, httpStatus: 404 });
+});
+
 test("a 5xx surfaces Notion's error message without an auth flag", async () => {
   const { fetcher } = fetcherFromScript([jsonResponse({ message: "Internal server error" }, 500)]);
   const adapter = new NotionAdapter(CONFIG, "token", fetcher);

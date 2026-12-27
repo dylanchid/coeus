@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { SOURCE_CATALOG } from "@/lib/feeds/sources";
 import { DEFAULT_PREFS } from "@/lib/prefs";
@@ -22,7 +22,7 @@ const CATEGORY_GROUPS = [
   { id: "culture", label: "Culture", items: ["books", "literature", "music", "film", "ideas"] },
   { id: "arts", label: "Arts & design", items: ["art", "photography", "architecture", "design", "theater", "dance"] },
   { id: "history", label: "History", items: ["archaeology", "archives", "museums", "heritage"] },
-  { id: "research", label: "Research", items: ["primary sources", "education", "philosophy", "ideas"] },
+  { id: "research", label: "Research", items: ["primary sources", "education", "philosophy"] },
 ] as const;
 
 export function SourcesCategoryHub({
@@ -94,6 +94,7 @@ const SOURCE_TYPES = unique((source) => source.sourceType);
 function matchesCategory(source: SourceDef, category: string): boolean {
   if (category === "all") return true;
   if (category === "primary sources") return source.sourceType === "primary-source";
+  if (category === "research") return source.sourceType === "research" || source.topic === "research";
   const normalizedCategory = category.toLowerCase();
   return source.topic.toLowerCase() === normalizedCategory
     || source.topics.some((topic) => topic.toLowerCase() === normalizedCategory);
@@ -126,6 +127,19 @@ function AddSourceFromSearch(props: React.ComponentProps<typeof AddSourceForm>) 
   const slug = /^\/c\/([^/]+)\/rss\.xml$/.exec(path)?.[1];
   const feed = slug && isValidSlug(slug) ? path : "";
   return <AddSourceForm key={feed} {...props} initialFeed={feed} />;
+}
+
+function SearchQuerySync({ onInitialQuery }: { onInitialQuery: (q: string) => void }) {
+  const q = useSearchParams().get("q") ?? "";
+  const applied = useRef("");
+  useEffect(() => {
+    const trimmed = q.trim();
+    if (trimmed && applied.current !== trimmed) {
+      applied.current = trimmed;
+      onInitialQuery(trimmed);
+    }
+  }, [q, onInitialQuery]);
+  return null;
 }
 
 export function SourcesApp() {
@@ -209,6 +223,9 @@ export function SourcesApp() {
   return (
     <AppShell section="sources">
       <div className="discover-page">
+      <Suspense fallback={null}>
+        <SearchQuerySync onInitialQuery={setQuery} />
+      </Suspense>
       <SourcesCategoryHub category={category} onSelect={setCategory} />
       <section className="discover-toolbar" aria-label="Search and add sources">
         <label className="discover-search">
@@ -254,7 +271,7 @@ export function SourcesApp() {
           </div>
           <label><span>Language</span><select value={language} onChange={(event) => setLanguage(event.target.value)}><option value="all">All languages</option>{LANGUAGES.map((value) => <option key={value}>{value}</option>)}</select></label>
           <label><span>Region</span><select value={region} onChange={(event) => setRegion(event.target.value)}><option value="all">All regions</option>{REGIONS.map((value) => <option key={value}>{value}</option>)}</select></label>
-          <label><span>Source type</span><select value={sourceType} onChange={(event) => setSourceType(event.target.value)}><option value="all">All types</option>{SOURCE_TYPES.map((value) => <option key={value}>{value.replace("-", " ")}</option>)}</select></label>
+          <label><span>Source type</span><select value={sourceType} onChange={(event) => setSourceType(event.target.value)}><option value="all">All types</option>{SOURCE_TYPES.map((value) => <option key={value} value={value}>{value.replace("-", " ")}</option>)}</select></label>
           <label><span>Update cadence</span><select value={cadence} onChange={(event) => setCadence(event.target.value)}><option value="all">Any cadence</option><option value="live">Live</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select></label>
           <button
             type="button"

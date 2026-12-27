@@ -25,6 +25,7 @@ const { DEFAULT_PREFS } = await import("@/lib/prefs");
 const { SupabaseFeedCacheStore } = await import("@/lib/feeds/feedCacheStore.server");
 const { useSearchField } = await import("@/hooks/useSearchField");
 const { StoryFeed } = await import("./StoryFeed");
+const { SourceColumn } = await import("./SourceColumn");
 
 afterEach(() => {
   cleanup();
@@ -129,4 +130,40 @@ test("StoryFeed highlights query and matched keyword rules with memoized regex",
   assert.ok(marks.includes("Rust"));
   assert.ok(marks.includes("compiler"));
   assert.ok(screen.getByText(/Why this score/));
+});
+
+test("SourceColumn highlights punctuation tokens like c++ via compileHighlightRegex", () => {
+  const { container } = render(
+    <SourceColumn
+      source={{
+        id: "hn",
+        name: "Hacker News",
+        topic: "tech",
+        articles: [
+          {
+            id: "a1",
+            sourceId: "hn",
+            title: "Modern c++ templates",
+            url: "https://example.com/cpp",
+            summary: "Using c++20 concepts",
+            author: "",
+            publishedAt: new Date().toISOString(),
+            ageLabel: "1h",
+          },
+        ],
+      }}
+      highlightQuery="c++"
+      showSummaries={true}
+      showAuthors={false}
+      showAges={false}
+      showEngagement={false}
+      savedArticleIds={new Set()}
+      onSave={() => {}}
+      onShare={() => {}}
+      onOpen={() => {}}
+    />
+  );
+
+  const marks = Array.from(container.querySelectorAll("mark")).map((el) => el.textContent);
+  assert.deepEqual(marks, ["c++", "c++"]);
 });

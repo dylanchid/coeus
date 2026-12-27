@@ -128,14 +128,22 @@ type CardState =
   | { status: "ready"; card: PreviewCard }
   | { status: "unavailable" };
 
-async function loadReader(url: string): Promise<ReaderViewData | null> {
+async function loadReaderOrCard(
+  url: string,
+): Promise<{ reader: ReaderViewData | null; card: PreviewCard | null; ok: boolean }> {
   try {
-    const response = await fetch(`/api/article-preview/reader?url=${encodeURIComponent(url)}`, { headers: { accept: "application/json" } });
-    if (!response.ok) return null;
-    const data = (await response.json()) as { reader?: ReaderViewData };
-    return data.reader ? { ...data.reader, index: normaliseIndex(data.reader.index) } : null;
+    const response = await fetch(`/api/article-preview/reader?url=${encodeURIComponent(url)}`, {
+      headers: { accept: "application/json" },
+    });
+    if (!response.ok) return { reader: null, card: null, ok: false };
+    const data = (await response.json()) as { reader?: ReaderViewData; card?: PreviewCard };
+    return {
+      ok: true,
+      reader: data.reader ? { ...data.reader, index: normaliseIndex(data.reader.index) } : null,
+      card: data.card ? { ...data.card, index: normaliseIndex(data.card.index) } : null,
+    };
   } catch {
-    return null;
+    return { reader: null, card: null, ok: false };
   }
 }
 
@@ -163,9 +171,11 @@ function StaticSourcePreview({ article, sourceTopic, onStatus }: { article: Arti
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const reader = await loadReader(article.url);
+      const initial = await loadReaderOrCard(article.url);
       if (cancelled) return;
-      if (reader) { setState({ status: "reader", reader }); return; }
+      if (initial.reader) { setState({ status: "reader", reader: initial.reader }); return; }
+      if (initial.card) { setState({ status: "ready", card: initial.card }); return; }
+      if (initial.ok) { setState({ status: "unavailable" }); return; }
       const card = await loadCard(article.url);
       if (cancelled) return;
       setState(card ? { status: "ready", card } : { status: "unavailable" });

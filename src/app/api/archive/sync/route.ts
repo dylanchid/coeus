@@ -34,9 +34,10 @@ export async function POST(request: Request): Promise<Response> {
   // Vercel can durably accept the wake-up even if this function is reclaimed.
   // A failed publish never makes an already-committed archive sync fail; cron
   // remains the reconciliation path and the failure is observable.
+  let enqueued = false;
   if (response.ok && ownerId) {
     try {
-      await enqueueDestinationDelivery(newDestinationDeliveryRequest(ownerId, correlationId));
+      enqueued = await enqueueDestinationDelivery(newDestinationDeliveryRequest(ownerId, correlationId));
     } catch (error) {
       logDelivery("destination_delivery.queue.enqueue.error", {
         correlationId,
@@ -46,26 +47,29 @@ export async function POST(request: Request): Promise<Response> {
     }
   }
 
-  // Push to any connected destinations without delaying the sync response.
+  // Push to any connected destinations without delaying the sync response when the
+  // durable queue did not already accept the delivery wake-up.
   // Vercel Hobby cron only runs the /destinations/worker route once a day,
-  // so this is the primary delivery trigger; that route is the catch-up.
-  after(async () => {
-    try {
-      const encryptionKey = process.env.DESTINATION_TOKEN_ENCRYPTION_KEY;
-      if (!encryptionKey || !ownerId) return;
-      const store = new SupabaseDestinationsStore(supabase, encryptionKey);
-      // The lease's minimum-interval check collapses a burst of syncs into one
-      // delivery run per window, so this hook is safe to fire on every sync.
-      await runDestinationWorkerTick(new SupabaseArchiveSyncStore(supabase), store, { ownerId, correlationId });
-    } catch (error) {
-      // Delivery must never fail or delay the sync response; surface it in logs
-      // with the correlation id instead of swallowing it silently.
-      logDelivery("destination_delivery.after_hook.error", {
-        correlationId,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-  });
+  // so this is the fallback immediate trigger; that route is the catch-up.
+  if (!enqueued) {
+    after(async () => {
+      try {
+        const encryptionKey = process.env.DESTINATION_TOKEN_ENCRYPTION_KEY;
+        if (!encryptionKey || !ownerId) return;
+        const store = new SupabaseDestinationsStore(supabase, encryptionKey);
+        // The lease's minimum-interval check collapses a burst of syncs into one
+        // delivery run per window, so this hook is safe to fire on every sync.
+        await runDestinationWorkerTick(new SupabaseArchiveSyncStore(supabase), store, { ownerId, correlationId });
+      } catch (error) {
+        // Delivery must never fail or delay the sync response; surface it in logs
+        // with the correlation id instead of swallowing it silently.
+        logDelivery("destination_delivery.after_hook.error", {
+          correlationId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    });
+  }
 
   return response;
 }

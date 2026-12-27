@@ -95,7 +95,9 @@ export async function runDestinationDelivery(
       };
     }
     outcomes.push({ itemId: action.itemId, action: action.kind, targetRevision: action.targetRevision, result });
-    if (result.authError || transportFailure) break;
+    const transientRateOrServerFailure =
+      result.httpStatus === 429 || (result.httpStatus !== undefined && result.httpStatus >= 500);
+    if (result.authError || transportFailure || transientRateOrServerFailure) break;
   }
   return outcomes;
 }

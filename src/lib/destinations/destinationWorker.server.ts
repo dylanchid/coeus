@@ -151,6 +151,8 @@ export interface WorkerTickResult {
 export interface WorkerTickOptions {
   /** Scope to one owner (the post-sync hook); omit for the cron sweep. */
   ownerId?: string;
+  /** Optional destination kind filter (used by manual single-destination sync). */
+  kind?: DestinationKind;
   fetcher?: typeof fetch;
   retryOptions?: RetryOptions;
   /** How long a run may hold a destination before the lease is considered abandoned. */
@@ -183,6 +185,9 @@ export async function runDestinationWorkerTick(
   let targets: WorkerDestination[];
   try {
     targets = await store.activeDestinations(options.ownerId);
+    if (options.kind) {
+      targets = targets.filter((target) => target.kind === options.kind);
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     logDelivery("destination_delivery.enumerate.error", { correlationId, ownerId: options.ownerId ?? null, error: message });

@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   PREVIEW_IMAGE_SIGNATURE_BUCKET_MS,
+  signArticleCardImages,
   signPreviewImageUrl,
   signReaderViewImages,
   verifyPreviewImageUrl,
@@ -88,6 +89,24 @@ test("signReaderViewImages signs leadImage and inline contentHtml proxy URLs", (
       inlineParams.get("url"),
       Number(inlineParams.get("expires")),
       inlineParams.get("signature"),
+      SECRET,
+      now,
+    ),
+    true,
+  );
+});
+
+test("signArticleCardImages signs imageUrl and faviconUrl and preserves nulls", () => {
+  const now = 1_700_000_000_000;
+  const signed = signArticleCardImages({ imageUrl: REMOTE, faviconUrl: null }, SECRET, now);
+  assert.equal(signed.faviconUrl, null);
+  assert.ok(signed.imageUrl);
+  const params = new URL(signed.imageUrl, "https://coeus.invalid").searchParams;
+  assert.equal(
+    verifyPreviewImageUrl(
+      params.get("url"),
+      Number(params.get("expires")),
+      params.get("signature"),
       SECRET,
       now,
     ),

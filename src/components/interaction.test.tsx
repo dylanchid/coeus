@@ -450,6 +450,34 @@ test("the source-preview card degrades to a clear unavailable message when the e
   assert.equal(screen.queryByTitle("Preview of A durable link"), null);
 });
 
+test("ArticlePreview uses card fallback returned inline by /reader without a second /card fetch", async () => {
+  const calls: string[] = [];
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    calls.push(url);
+    if (url.startsWith("/api/article-preview/reader")) {
+      return new Response(JSON.stringify({
+        ok: true,
+        kind: "card",
+        card: {
+          title: "Single-trip card fallback",
+          description: "Returned directly from reader endpoint.",
+          siteName: "Example News",
+          domain: "example.com",
+          imageUrl: null,
+          faviconUrl: null,
+          index: { publisherTags: [], topics: [], keywords: [] },
+        },
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    return new Response(null, { status: 500 });
+  };
+  render(<ArticlePreview article={article} sourceName="Example" compatibility="blocked" onClose={() => undefined} onOpenOriginal={() => undefined} onPreferExternal={() => undefined} />);
+  await waitFor(() => assert.ok(screen.getByText("Single-trip card fallback")));
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /^\/api\/article-preview\/reader\?/);
+});
+
 test("Destinations panel surfaces a Notion auth_error as a distinct Reconnect action", async () => {
   stubDestinations(
     [{ id: "d1", kind: "notion", displayName: "Notion — Smoke", status: "auth_error", config: { databaseId: "db1", workspaceName: "Smoke" }, createdAt: "2026-09-05T00:00:00.000Z" }],

@@ -35,11 +35,12 @@ export async function POST(request: Request, context: { params: Promise<{ destin
     () =>
       handleTriggerSync(destinationId, {
         authenticate: authenticateArchiveRequest,
-        triggerSync: async (ownerId) => {
+        triggerSync: async (ownerId, kind) => {
           // A manual "sync now" is user-initiated, so bypass the rate-limit window
           // (the lease still enforces one run at a time across instances).
           const tick = await runDestinationWorkerTick(reader, store, {
             ownerId,
+            kind,
             minIntervalSeconds: 0,
             ...(process.env.E2E_TEST_LOGIN === "1" ? { fetcher: e2eNotionDeliveryFetcher } : {}),
           });

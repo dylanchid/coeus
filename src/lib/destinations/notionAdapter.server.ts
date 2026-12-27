@@ -165,7 +165,7 @@ export class NotionAdapter implements DestinationAdapter {
     const response = await this.request(`${NOTION_API}/pages/${existingExternalRef}`, {
       method: "PATCH",
       headers: notionHeaders(this.token),
-      body: JSON.stringify({ properties: titleProperty(item) }),
+      body: JSON.stringify({ archived: false, properties: titleProperty(item) }),
     });
     const titleFailure = await mappedFailure(response);
     if (titleFailure) return titleFailure;
@@ -210,6 +210,9 @@ export class NotionAdapter implements DestinationAdapter {
       headers: notionHeaders(this.token),
       body: JSON.stringify({ archived: true }),
     });
+    if (response.status === 404) {
+      return { ok: true, httpStatus: 404 };
+    }
     const failure = await mappedFailure(response);
     if (failure) return failure;
     return { ok: true, httpStatus: response.status };

@@ -1,5 +1,5 @@
 import { fetchPreviewImage } from "@/lib/articles/articlePreview.server";
-import { consumeFeedRefreshBudget } from "@/lib/feeds/feedRefreshGuard.server";
+import { consumePreviewBudget } from "@/lib/feeds/feedRefreshGuard.server";
 import { verifyPreviewImageUrl } from "@/lib/imageProxySignature.server";
 import { instrument, requestCorrelationId } from "@/lib/serverLog";
 import { requiredEnvironment } from "@/lib/supabase.server";
@@ -31,7 +31,7 @@ export async function GET(request: Request): Promise<Response> {
   // not a general-purpose image proxy.
   if (!verifyPreviewImageUrl(url, expires, signature, secret)) return unavailable(403);
 
-  const budget = consumeFeedRefreshBudget(request, 1);
+  const budget = consumePreviewBudget(request, 1);
   if (!budget.allowed) return unavailable(429);
 
   try {
@@ -43,7 +43,7 @@ export async function GET(request: Request): Promise<Response> {
       headers: {
         "Content-Type": image.contentType,
         "Content-Length": String(image.body.byteLength),
-        "Cache-Control": "private, max-age=3600",
+        "Cache-Control": "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400",
         "X-Content-Type-Options": "nosniff",
         // Belt and braces: even if a non-image slips the content-type check it
         // cannot execute or reach the network when rendered.

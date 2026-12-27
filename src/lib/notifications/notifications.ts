@@ -34,6 +34,9 @@ export interface NotificationPage {
   unreadCount: number;
 }
 
+const SAFE_CURSOR_TS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+const SAFE_CURSOR_ID = /^[A-Za-z0-9_-]{1,128}$/;
+
 /** URL-safe opaque keyset cursor. The API treats malformed values as page one. */
 export function encodeNotificationCursor(cursor: NotificationCursor | null): string | null {
   if (!cursor) return null;
@@ -55,6 +58,6 @@ export function decodeNotificationCursor(raw: string | string[] | undefined | nu
   if (separator <= 0 || separator === decoded.length - 1) return null;
   const ts = decoded.slice(0, separator);
   const id = decoded.slice(separator + 1);
-  if (Number.isNaN(Date.parse(ts)) || !id) return null;
+  if (!SAFE_CURSOR_TS.test(ts) || Number.isNaN(Date.parse(ts)) || !SAFE_CURSOR_ID.test(id)) return null;
   return { ts, id };
 }
