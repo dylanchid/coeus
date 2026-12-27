@@ -1,4 +1,4 @@
-import { computeDirtyItems, runDestinationDelivery } from "./destinationDelivery.ts";
+import { computeDirtyItems, NOTION_DELIVERED_FIELDS, runDestinationDelivery } from "./destinationDelivery.ts";
 import { logDelivery, newCorrelationId } from "../deliveryLog.ts";
 import type { RetryOptions } from "../httpRetry.ts";
 import { GitHubGitAdapter, type GitBatchAction } from "./obsidianGitAdapter.server.ts";
@@ -79,8 +79,44 @@ async function deliverNotion(
   fetcher: typeof fetch,
   retryOptions: RetryOptions
 ): Promise<DeliveryCounts> {
+  const dirty = computeDirtyItems(snapshot, deliveries, NOTION_DELIVERED_FIELDS).slice(0, MAX_ITEMS_PER_TICK);
+  if (!dirty.length) return { ...EMPTY_COUNTS };
+
   const adapter = new NotionAdapter(target.config as NotionConfig, target.secret, fetcher, retryOptions);
-  const outcomes = await runDestinationDelivery(snapshot, deliveries, adapter, MAX_ITEMS_PER_TICK);
+  const hasUnlinkedUpsert = dirty.some((action) => action.kind === "upsert" && action.existingExternalRef === null);
+  if (hasUnlinkedUpsert) {
+    let preloadFailure: { ok: boolean; authError?: boolean; httpStatus?: number; error?: string } | null = null;
+    try {
+      const failure = await adapter.preloadExistingPages();
+      if (failure && !failure.ok) preloadFailure = failure;
+    } catch (error) {
+      preloadFailure = {
+        ok: false,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+    if (preloadFailure) {
+      const first = dirty[0];
+      const authError = Boolean(preloadFailure.authError);
+      await store.recordOutcomes(
+        target.ownerId,
+        target.kind,
+        [{
+          itemId: first.itemId,
+          externalRef: null,
+          deliveredRevision: first.targetRevision,
+          status: authError ? "failed_auth" : "failed_retryable",
+          httpStatus: preloadFailure.httpStatus ?? null,
+          error: preloadFailure.error ?? null,
+        }],
+        target.archiveId,
+      );
+      if (authError) await store.markStatus(target.ownerId, target.kind, "auth_error", target.archiveId);
+      return { delivered: 0, failed: 1, authError };
+    }
+  }
+
+  const outcomes = await runDestinationDelivery(snapshot, deliveries, adapter, MAX_ITEMS_PER_TICK, NOTION_DELIVERED_FIELDS);
 
   const counts: DeliveryCounts = { delivered: 0, failed: 0, authError: false };
   const outcomeInputs: DeliveryOutcomeInput[] = [];
@@ -159,6 +195,8 @@ export interface WorkerTickOptions {
   leaseTtlSeconds?: number;
   /** Minimum gap between delivery runs for one destination — the cross-invocation rate limit. */
   minIntervalSeconds?: number;
+  /** Maximum number of destinations to process concurrently in one tick. */
+  concurrency?: number;
   correlationId?: string;
 }
 
@@ -195,7 +233,11 @@ export async function runDestinationWorkerTick(
     return result;
   }
 
-  for (const target of targets) {
+  const concurrency = Math.max(1, Math.min(options.concurrency ?? 4, targets.length || 1));
+  const summaries: (DestinationDeliverySummary | null)[] = new Array(targets.length).fill(null);
+
+  const processTarget = async (index: number) => {
+    const target = targets[index];
     const leaseToken = newCorrelationId();
     let acquired = false;
     try {
@@ -210,16 +252,16 @@ export async function runDestinationWorkerTick(
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       result.failures.push({ ownerId: target.ownerId, kind: target.kind, error: message });
-      result.results.push({ ownerId: target.ownerId, kind: target.kind, status: "failed", delivered: 0, failed: 0, authError: false, error: message });
+      summaries[index] = { ownerId: target.ownerId, kind: target.kind, status: "failed", delivered: 0, failed: 0, authError: false, error: message };
       logDelivery("destination_delivery.lease.error", { correlationId, ownerId: target.ownerId, kind: target.kind, error: message });
-      continue;
+      return;
     }
 
     if (!acquired) {
       result.skipped += 1;
-      result.results.push({ ownerId: target.ownerId, kind: target.kind, status: "skipped", delivered: 0, failed: 0, authError: false });
+      summaries[index] = { ownerId: target.ownerId, kind: target.kind, status: "skipped", delivered: 0, failed: 0, authError: false };
       logDelivery("destination_delivery.skipped", { correlationId, ownerId: target.ownerId, kind: target.kind });
-      continue;
+      return;
     }
 
     let summary: DestinationDeliverySummary;
@@ -238,7 +280,7 @@ export async function runDestinationWorkerTick(
       result.failures.push({ ownerId: target.ownerId, kind: target.kind, error: message });
     }
 
-    result.results.push(summary);
+    summaries[index] = summary;
     logDelivery(summary.status === "failed" ? "destination_delivery.destination.error" : "destination_delivery.destination", {
       correlationId,
       ownerId: target.ownerId,
@@ -264,7 +306,18 @@ export async function runDestinationWorkerTick(
       const message = error instanceof Error ? error.message : String(error);
       logDelivery("destination_delivery.release.error", { correlationId, ownerId: target.ownerId, kind: target.kind, error: message });
     }
-  }
+  };
+
+  let nextIndex = 0;
+  const worker = async () => {
+    while (nextIndex < targets.length) {
+      const current = nextIndex;
+      nextIndex += 1;
+      await processTarget(current);
+    }
+  };
+  await Promise.all(Array.from({ length: concurrency }, () => worker()));
+  result.results = summaries.filter((entry): entry is DestinationDeliverySummary => entry !== null);
 
   logDelivery("destination_delivery.tick", {
     correlationId,

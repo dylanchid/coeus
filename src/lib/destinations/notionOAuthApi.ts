@@ -21,6 +21,7 @@ export interface NotionOAuthCallbackDependencies {
   store: DestinationsStore;
   stateStore: NotionOAuthStateStore;
   fetcher?: typeof fetch;
+  onConnected?: (ownerId: string) => Promise<void> | void;
 }
 
 function settingsRedirect(baseUrl: string, params: Record<string, string>): Response {
@@ -132,6 +133,7 @@ export async function handleNotionOAuthCallback(request: Request, dependencies: 
       { databaseId, workspaceName: token.workspace_name ?? "" },
       token.access_token
     );
+    await dependencies.onConnected?.(ownerId);
   } catch (error) {
     return redirectError("Saving the Notion connection failed", error);
   }

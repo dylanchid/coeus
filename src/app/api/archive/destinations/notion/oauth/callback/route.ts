@@ -1,3 +1,8 @@
+import { after } from "next/server";
+import { SupabaseArchiveSyncStore } from "@/lib/archive/archiveSyncStore.server";
+import { logDelivery } from "@/lib/deliveryLog";
+import { enqueueDestinationDelivery, newDestinationDeliveryRequest } from "@/lib/destinations/destinationQueue.server";
+import { runDestinationWorkerTick } from "@/lib/destinations/destinationWorker.server";
 import { handleNotionOAuthCallback } from "@/lib/destinations/notionOAuthApi";
 import { SupabaseDestinationsStore } from "@/lib/destinations/destinationsStore.server";
 import { SupabaseNotionOAuthStateStore } from "@/lib/destinations/notionOAuthStateStore.server";
@@ -19,7 +24,8 @@ const e2eNotionFetcher: typeof fetch = async (input) => {
 };
 
 export async function GET(request: Request): Promise<Response> {
-  return instrument({ route: "notion_oauth.callback", operation: "handleNotionOAuthCallback", correlationId: requestCorrelationId(request) }, () =>
+  const correlationId = requestCorrelationId(request);
+  return instrument({ route: "notion_oauth.callback", operation: "handleNotionOAuthCallback", correlationId }, () =>
   handleNotionOAuthCallback(request, {
     stateSecret: requiredEnvironment("DESTINATION_OAUTH_STATE_SECRET"),
     clientId: requiredEnvironment("NOTION_OAUTH_CLIENT_ID"),
@@ -29,5 +35,24 @@ export async function GET(request: Request): Promise<Response> {
     authenticate: authenticateArchiveRequest,
     ...(process.env.E2E_TEST_LOGIN === "1" ? { fetcher: e2eNotionFetcher } : {}),
     stateStore: new SupabaseNotionOAuthStateStore(createAdminSupabaseClient()),
+    onConnected: async (ownerId) => {
+      let enqueued = false;
+      try {
+        enqueued = await enqueueDestinationDelivery(newDestinationDeliveryRequest(ownerId, correlationId));
+      } catch (error) {
+        logDelivery("destination_delivery.queue.enqueue.error", {
+          correlationId,
+          ownerId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+      if (!enqueued) {
+        after(async () => {
+          const admin = createAdminSupabaseClient();
+          const workerStore = new SupabaseDestinationsStore(admin, requiredEnvironment("DESTINATION_TOKEN_ENCRYPTION_KEY"));
+          await runDestinationWorkerTick(new SupabaseArchiveSyncStore(admin), workerStore, { ownerId, correlationId, kind: "notion" });
+        });
+      }
+    },
   }));
 }

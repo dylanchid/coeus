@@ -3,12 +3,22 @@ import type { ArchiveItem } from "../archive/archiveTypes.ts";
 import type { DestinationAdapter, DestinationPushResult } from "./destinationAdapter.ts";
 import type { DestinationDelivery } from "./destinations.ts";
 
+export const NOTION_DELIVERED_FIELDS = ["title", "url", "summary", "note"] as const;
+
 export type DirtyDeliveryAction =
   | { kind: "upsert"; itemId: string; item: ArchiveItem; targetRevision: number; existingExternalRef: string | null }
   | { kind: "delete"; itemId: string; targetRevision: number; existingExternalRef: string };
 
-function fieldRevision(fields: Record<string, number>): number {
-  return Object.values(fields).reduce((max, value) => Math.max(max, value), 0);
+function fieldRevision(fields: Record<string, number>, relevantFields?: readonly string[]): number {
+  if (!relevantFields) {
+    return Object.values(fields).reduce((max, value) => Math.max(max, value), 0);
+  }
+  let max = 0;
+  for (const field of relevantFields) {
+    const value = fields[field];
+    if (typeof value === "number" && value > max) max = value;
+  }
+  return max;
 }
 
 /**
@@ -16,10 +26,13 @@ function fieldRevision(fields: Record<string, number>): number {
  * ArchiveSyncSnapshot.entityVersions instead of a second per-field diff pass.
  * An item with no delivery row yet is always dirty (first push to a newly
  * connected destination), even when its own field revisions are still 0.
+ * When `relevantFields` is provided, edits to other fields (e.g. isRead or
+ * starred for Notion) do not mark already-delivered items dirty.
  */
 export function computeDirtyItems(
   snapshot: ArchiveSyncSnapshot,
-  deliveries: readonly DestinationDelivery[]
+  deliveries: readonly DestinationDelivery[],
+  relevantFields?: readonly string[]
 ): DirtyDeliveryAction[] {
   const deliveryByItem = new Map(deliveries.map((delivery) => [delivery.itemId, delivery]));
   const itemsById = new Map(snapshot.archive.items.map((item) => [item.id, item]));
@@ -44,7 +57,7 @@ export function computeDirtyItems(
 
     const item = itemsById.get(itemId);
     if (!item) continue;
-    const revision = fieldRevision(versions.fields);
+    const revision = fieldRevision(versions.fields, relevantFields);
     if (!delivery || delivery.status !== "delivered" || revision > delivery.lastDeliveredRevision) {
       actions.push({
         kind: "upsert",
@@ -75,10 +88,11 @@ export async function runDestinationDelivery(
   snapshot: ArchiveSyncSnapshot,
   deliveries: readonly DestinationDelivery[],
   adapter: DestinationAdapter,
-  maxItems = Infinity
+  maxItems = Infinity,
+  relevantFields?: readonly string[]
 ): Promise<DeliveryOutcome[]> {
   const outcomes: DeliveryOutcome[] = [];
-  for (const action of computeDirtyItems(snapshot, deliveries).slice(0, maxItems)) {
+  for (const action of computeDirtyItems(snapshot, deliveries, relevantFields).slice(0, maxItems)) {
     let result: DestinationPushResult;
     let transportFailure = false;
     try {
