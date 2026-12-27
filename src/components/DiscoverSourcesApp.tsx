@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { useSearchParams } from "next/navigation";
@@ -193,8 +193,7 @@ export function SourcesApp() {
   }, [view, query, category, language, region, sourceType, cadence, sort]);
 
   const enabled = ready ? new Set(prefs.sourceOrder) : new Set<string>();
-  const [hydrated, setHydrated] = useState(false);
-  useEffect(() => { setHydrated(true); }, []);
+  const hydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
   const directoryRef = useRef<HTMLOListElement>(null);
   const [directoryScrollMargin, setDirectoryScrollMargin] = useState(0);
   const virtualizeDirectory = hydrated && filtered.length > DIRECTORY_VIRTUALIZE_THRESHOLD;

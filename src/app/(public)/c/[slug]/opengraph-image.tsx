@@ -9,7 +9,7 @@ import { collectionEyebrowKicker } from "@/lib/publications/publishLadder";
 export const alt = "A published collection on Coeus";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 const PAPER = "#f4f1ea";
 const INK = "#161512";

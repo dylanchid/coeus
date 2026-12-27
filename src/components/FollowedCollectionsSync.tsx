@@ -34,8 +34,6 @@ export function FollowedCollectionsProvider({ children }: { children: React.Reac
   useEffect(() => {
     if (!signedIn || !userId) {
       fetchedForUser.current = null;
-      setPublications([]);
-      setLoaded(false);
       return;
     }
     if (fetchedForUser.current === userId) return;
@@ -86,10 +84,12 @@ export function FollowedCollectionsProvider({ children }: { children: React.Reac
     setPublications((current) => current.filter((row) => row.id !== publicationId));
   }, []);
 
-  const value = useMemo<FollowedCollectionsContextValue>(
-    () => ({ publications, loaded, addFollowed, removeFollowed }),
-    [publications, loaded, addFollowed, removeFollowed]
-  );
+  const value = useMemo<FollowedCollectionsContextValue>(() => ({
+    publications: signedIn && userId ? publications : [],
+    loaded: signedIn && userId ? loaded : false,
+    addFollowed,
+    removeFollowed,
+  }), [signedIn, userId, publications, loaded, addFollowed, removeFollowed]);
 
   return (
     <FollowedCollectionsContext.Provider value={value}>

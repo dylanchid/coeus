@@ -10,10 +10,7 @@ export function usePublications(requestJson: RequestJson, onNotice: (notice: str
   const [publications, setPublications] = useState<CollectionPublication[]>([]);
   const [publishBusy, setPublishBusy] = useState(false);
   useEffect(() => {
-    if (!signedIn) {
-      setPublications([]);
-      return;
-    }
+    if (!signedIn) return;
     let cancelled = false;
     void fetch("/api/collections", { credentials: "same-origin", cache: "no-store" })
       .then(async (response) => response.ok ? response.json() as Promise<{ publications: CollectionPublication[] }> : null)
@@ -43,5 +40,10 @@ export function usePublications(requestJson: RequestJson, onNotice: (notice: str
     } catch (error) { onNotice(error instanceof Error ? error.message : "Unpublishing failed"); }
     finally { setPublishBusy(false); }
   };
-  return { publications, publishBusy, publishCollection, unpublishCollection };
+  return {
+    publications: signedIn ? publications : [],
+    publishBusy,
+    publishCollection,
+    unpublishCollection,
+  };
 }

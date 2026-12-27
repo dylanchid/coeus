@@ -48,6 +48,12 @@ interface DestinationCard {
   deliveries: DestinationDelivery[];
 }
 
+function oauthCallbackExpanded(): boolean {
+  if (typeof window === "undefined") return false;
+  const params = new URLSearchParams(window.location.search);
+  return Boolean(params.get("destination") && params.get("status"));
+}
+
 export function DestinationsPanel({
   onNotice,
   signedIn = true,
@@ -56,7 +62,7 @@ export function DestinationsPanel({
   signedIn?: boolean;
 }) {
   const [cards, setCards] = useState<Partial<Record<DestinationKind, DestinationCard>>>({});
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(oauthCallbackExpanded);
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [busyKind, setBusyKind] = useState<DestinationKind | null>(null);
@@ -108,7 +114,6 @@ export function DestinationsPanel({
     if (!destination || !status) return;
     const label = KIND_LABEL[destination as DestinationKind] ?? destination;
     notify(status === "connected" ? `${label} connected` : (params.get("message") ?? `Connecting ${label} failed`));
-    setExpanded(true);
     const url = new URL(window.location.href);
     url.searchParams.delete("destination");
     url.searchParams.delete("status");
@@ -118,7 +123,7 @@ export function DestinationsPanel({
 
   useEffect(() => {
     if (!expanded || !signedIn || loaded) return;
-    void load();
+    void Promise.resolve().then(() => load());
   }, [expanded, signedIn, loaded, load]);
 
   const connectObsidian = async () => {

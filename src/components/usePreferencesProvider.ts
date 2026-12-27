@@ -59,7 +59,7 @@ export function usePreferencesProvider(): PreferencesProviderSlices {
 
   useEffect(() => {
     prefsStore.setSyncEnabled(syncEnabled);
-    setSync(prefsStore.getSyncState());
+    queueMicrotask(() => setSync(prefsStore.getSyncState()));
   }, [syncEnabled]);
 
   useEffect(() => {
@@ -79,7 +79,7 @@ export function usePreferencesProvider(): PreferencesProviderSlices {
       prefsRef.current = loaded;
       setPrefs(loaded);
     });
-    const syncUpdate = () => active && setSync(prefsStore.getSyncState());
+    const syncUpdate = () => setSync(prefsStore.getSyncState());
     window.addEventListener("coeus:prefs-sync", syncUpdate);
     return () => {
       active = false;

@@ -57,7 +57,7 @@ export function useArchiveProvider(): ArchiveProviderSlices {
 
   useEffect(() => {
     repository.setSyncEnabled(syncEnabled);
-    setSync(repository.getSyncState());
+    queueMicrotask(() => setSync(repository.getSyncState()));
   }, [syncEnabled]);
 
   useEffect(() => {
@@ -74,7 +74,7 @@ export function useArchiveProvider(): ArchiveProviderSlices {
       archiveRef.current = loaded;
       setArchive(loaded);
     });
-    const syncUpdate = () => active && setSync(repository.getSyncState());
+    const syncUpdate = () => setSync(repository.getSyncState());
     window.addEventListener("coeus:archive-sync", syncUpdate);
     return () => {
       active = false;

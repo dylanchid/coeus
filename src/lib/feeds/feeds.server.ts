@@ -6,7 +6,9 @@ import {
   extractEngagementFromRssItem,
 } from "../conversations/engagement.server";
 import {
+  collectionFeedUrls,
   collectionSourceColumnName,
+  collectionSourceId,
   isCollectionSourceId,
   parseCollectionSourceId,
 } from "./collectionSource.ts";
@@ -201,6 +203,15 @@ async function networkFetchCollection(slug: string, sourceId: string): Promise<C
 const feedCache = new BoundedCache<string, CacheEntry>(CACHE_MAX_FEEDS);
 /** In-flight de-dupe so concurrent requests share one network fetch. */
 const inflight = new BoundedCache<string, Promise<CacheEntry>>(CACHE_MAX_FEEDS);
+
+/** Drop a published collection feed from the L1 cache after publish/unpublish. */
+export function invalidateCollectionFeedCache(slug: string): void {
+  const id = collectionSourceId(slug);
+  const { feedUrl } = collectionFeedUrls(slug);
+  const key = feedCacheKey({ id, feedUrl });
+  feedCache.delete(key);
+  inflight.delete(key);
+}
 
 function ageLabel(iso: string | null): string {
   if (!iso) return "";

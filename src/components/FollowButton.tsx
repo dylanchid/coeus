@@ -75,14 +75,16 @@ export function FollowButton({
     };
 
     if (!signedIn) {
-      if (prefs) applyLocal();
+      if (prefs) void Promise.resolve().then(applyLocal);
       return () => { cancelled = true; };
     }
 
     if (sharedFollowed) {
       if (sharedFollowed.loaded) {
         const apiFollowing = sharedFollowed.publications.some((entry) => entry.id === publicationId);
-        setFollowing(apiFollowing || fromPrefs);
+        void Promise.resolve().then(() => {
+          if (!cancelled) setFollowing(apiFollowing || fromPrefs);
+        });
       }
       return () => { cancelled = true; };
     }

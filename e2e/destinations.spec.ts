@@ -21,7 +21,10 @@ test("a signed-in user connects Notion through the mocked OAuth provider", async
   callback.searchParams.set("state", String(authorize.searchParams.get("state")));
   await page.goto(callback.toString());
   await expect(page.getByText("Notion connected")).toBeVisible({ timeout: 20_000 });
-  await page.getByText("Sync destinations", { exact: true }).click();
+  const destinationsPanel = page.locator("details.archive-portability");
+  if ((await destinationsPanel.getAttribute("open")) === null) {
+    await page.getByText("Sync destinations", { exact: true }).click();
+  }
   await expect(page.getByText("Notion — E2E Workspace")).toBeVisible();
 
   // Delivery reads the server's archive, so wait for the saved piece to sync up.

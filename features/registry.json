@@ -287,7 +287,7 @@
       "lifecycle": "live",
       "scopePolicy": "keep",
       "owningFiles": [
-        "src/app/(public)/c/page.tsx",
+        "src/app/(public)/(site)/c/page.tsx",
         "src/components/PublicCollectionList.tsx"
       ],
       "beadsIds": [],
@@ -304,7 +304,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/(public)/c/page.tsx",
+            "src/app/(public)/(site)/c/page.tsx",
             "src/components/PublicCollectionList.tsx"
           ],
           "beadsIds": [],
@@ -317,7 +317,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/(public)/c/page.tsx",
+            "src/app/(public)/(site)/c/page.tsx",
             "src/components/PublicCollectionList.tsx"
           ],
           "beadsIds": [],
@@ -332,7 +332,7 @@
       "lifecycle": "live",
       "scopePolicy": "keep",
       "owningFiles": [
-        "src/app/(public)/c/[slug]/page.tsx"
+        "src/app/(public)/(site)/c/[slug]/page.tsx"
       ],
       "beadsIds": [],
       "surface": "collection",
@@ -348,7 +348,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/(public)/c/[slug]/page.tsx"
+            "src/app/(public)/(site)/c/[slug]/page.tsx"
           ],
           "beadsIds": [],
           "authMode": "anonymous",
@@ -360,7 +360,7 @@
           "lifecycle": "live",
           "scopePolicy": "keep",
           "owningFiles": [
-            "src/app/(public)/c/[slug]/page.tsx"
+            "src/app/(public)/(site)/c/[slug]/page.tsx"
           ],
           "beadsIds": [],
           "authMode": "authenticated",
@@ -1340,8 +1340,8 @@
       "scopePolicy": "keep",
       "owningFiles": [
         "src/app/(app)/archive/page.tsx",
-        "src/app/(public)/c/[slug]/page.tsx",
-        "src/app/(public)/c/page.tsx",
+        "src/app/(public)/(site)/c/[slug]/page.tsx",
+        "src/app/(public)/(site)/c/page.tsx",
         "src/app/(app)/page.tsx",
         "src/components/ArchiveApp.tsx",
         "src/components/NewsApp.tsx",
@@ -1365,7 +1365,7 @@
           "title": "Browse published collections listing",
           "lifecycle": "live",
           "scopePolicy": "keep",
-          "owningFiles": ["src/app/(public)/c/page.tsx", "src/components/PublicCollectionList.tsx"],
+          "owningFiles": ["src/app/(public)/(site)/c/page.tsx", "src/components/PublicCollectionList.tsx"],
           "beadsIds": [],
           "screenId": "screen.collections",
           "stateId": "screen.collections.populated",
@@ -1377,7 +1377,7 @@
           "title": "Open published collection page and follow",
           "lifecycle": "live",
           "scopePolicy": "keep",
-          "owningFiles": ["src/app/(public)/c/[slug]/page.tsx"],
+          "owningFiles": ["src/app/(public)/(site)/c/[slug]/page.tsx"],
           "beadsIds": [],
           "screenId": "screen.collection",
           "stateId": "screen.collection.signed-out",
