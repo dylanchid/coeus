@@ -231,6 +231,7 @@ function StaticSourcePreview({ article, sourceTopic, onStatus }: { article: Arti
           className="article-preview-card-image"
           src={card.imageUrl}
           alt=""
+          decoding="async"
           onError={() => setHeroBroken(true)}
         />
       ) : null}
@@ -238,7 +239,7 @@ function StaticSourcePreview({ article, sourceTopic, onStatus }: { article: Arti
         <span className="article-preview-card-site">
           {card.faviconUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- same-origin proxy route.
-            <img src={card.faviconUrl} alt="" width={16} height={16} onError={(event) => { event.currentTarget.hidden = true; }} />
+            <img src={card.faviconUrl} alt="" width={16} height={16} decoding="async" onError={(event) => { event.currentTarget.hidden = true; }} />
           ) : null}
           {card.siteName || card.domain || host}
         </span>

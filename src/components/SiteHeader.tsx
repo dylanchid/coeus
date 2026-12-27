@@ -2,17 +2,22 @@
 
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { UserPrefs } from "@/lib/types";
 import { useOptionalArchive, usePreferences } from "./AppProviders";
 import { useChrome } from "./ChromeProvider";
 import { PrimaryNav, type AppSection } from "./PrimaryNav";
-import { SettingsPanel } from "./SettingsPanel";
 import { HeaderSearch, FOCUS_HEADER_SEARCH_EVENT } from "./HeaderSearch";
 import { SettingsMenu } from "./SettingsMenu";
 import { NotificationsButton } from "./NotificationsButton";
 import { AccountMenu } from "./AccountMenu";
+
+const SettingsPanel = dynamic(
+  () => import("./SettingsPanel").then((mod) => mod.SettingsPanel),
+  { ssr: false }
+);
 import { useAuth } from "./AuthProvider";
 
 function focusHeaderSearch(command: boolean) {
@@ -143,14 +148,16 @@ export function SiteHeader({
           {prefs && commandContext ? (
             <>
               <SettingsMenu onOpenSettings={chrome.openSettings} onExportPrefs={() => downloadPrefs(prefs)} />
-              <SettingsPanel
-                open={chrome.settingsOpen}
-                prefs={prefs}
-                onClose={chrome.closeSettings}
-                onChange={updatePrefs}
-                initialTab={section === "reader" ? "reading" : "appearance"}
-                tab={chrome.settingsTab}
-              />
+              {chrome.settingsOpen ? (
+                <SettingsPanel
+                  open={chrome.settingsOpen}
+                  prefs={prefs}
+                  onClose={chrome.closeSettings}
+                  onChange={updatePrefs}
+                  initialTab={section === "reader" ? "reading" : "appearance"}
+                  tab={chrome.settingsTab}
+                />
+              ) : null}
             </>
           ) : null}
         </div>

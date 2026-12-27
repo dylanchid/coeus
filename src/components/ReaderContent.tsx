@@ -1,8 +1,13 @@
+import dynamic from "next/dynamic";
 import type { Topic } from "@/lib/feeds/sources";
 import type { Article, SourceFeed, UserPrefs } from "@/lib/types";
-import { SourceGrid } from "./SourceGrid";
 import { StoryFeed } from "./StoryFeed";
 import { UiButton } from "./ui/Button";
+
+const SourceGrid = dynamic(
+  () => import("./SourceGrid").then((mod) => mod.SourceGrid),
+  { ssr: false }
+);
 
 export function ReaderContent({
   prefs, topic, loading, sources, visible, search, matchCount, emptyMessage,

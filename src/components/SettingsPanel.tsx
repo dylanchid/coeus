@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useFocusReturn, useMediaQuery, useModalDialog } from "@/hooks/useModalDialog";
 import type { UserPrefs } from "@/lib/types";
-import { UiDialog } from "./ui/Dialog";
 import { ReadingPanel } from "./settings/ReadingPanel";
 import { AppearancePanel } from "./settings/AppearancePanel";
 import { SourcesPanel } from "./settings/SourcesPanel";
@@ -66,11 +65,7 @@ export function SettingsPanel({ open, prefs, onClose, onChange, initialTab = "re
   const content = <>
     <header className="settings-head">
       <h2 id={titleId}>Settings</h2>
-      {mobileSheet ? (
-        <UiDialog.Close className="settings-close">Done</UiDialog.Close>
-      ) : (
-        <button type="button" className="settings-close" onClick={onClose}>Done</button>
-      )}
+      <button type="button" className="settings-close" onClick={onClose}>Done</button>
     </header>
     <nav className="settings-tabs" aria-label="Settings sections">
       {SETTINGS_TABS.map((section) => (
@@ -87,14 +82,11 @@ export function SettingsPanel({ open, prefs, onClose, onChange, initialTab = "re
   </>;
 
   return mobileSheet ? (
-    <UiDialog.Root open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
-      <UiDialog.Portal>
-        <UiDialog.Backdrop className="settings-overlay" />
-        <UiDialog.Popup id="settings-popover" ref={attachMobilePanel} className="settings-panel" aria-modal="true" aria-labelledby={titleId}>
-          {content}
-        </UiDialog.Popup>
-      </UiDialog.Portal>
-    </UiDialog.Root>
+    <div className="settings-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <div id="settings-popover" ref={attachMobilePanel} className="settings-panel" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
+        {content}
+      </div>
+    </div>
   ) : (
     <div id="settings-popover" ref={panelRef} className="settings-panel" role="region" aria-labelledby={titleId}>
       {content}

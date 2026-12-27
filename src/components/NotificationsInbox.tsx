@@ -1,9 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import Link from "next/link";
 import { notifyNotificationsRead } from "./NotificationsButton";
 import type { NotificationItem, NotificationPage } from "@/lib/notifications/notifications";
+
+const DATE_FORMAT = new Intl.DateTimeFormat("en-CA", { timeZone: "UTC" });
+const VIRTUALIZE_THRESHOLD = 40;
+const ESTIMATED_ROW_HEIGHT = 64;
+const OVERSCAN_ROWS = 5;
+
+function formatNotificationDate(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? iso.slice(0, 10) : DATE_FORMAT.format(date);
+}
+
 function eventCopy(item: NotificationItem) {
   const actor = item.actor ? `@${item.actor.handle}` : "Someone";
   const verb = item.kind === "like" ? "liked" : item.kind === "reply" ? "replied to" : "reposted";
@@ -17,6 +29,32 @@ function eventCopy(item: NotificationItem) {
   );
 }
 
+function NotificationRow({
+  item,
+  measureRef,
+  rowIndex,
+  rowStart,
+}: {
+  item: NotificationItem;
+  measureRef?: (element: HTMLElement | null) => void;
+  rowIndex?: number;
+  rowStart?: number;
+}) {
+  const style = rowStart === undefined
+    ? undefined
+    : { position: "absolute" as const, top: 0, left: 0, width: "100%", transform: `translateY(${rowStart}px)` };
+  return (
+    <li
+      ref={measureRef}
+      data-index={rowIndex}
+      style={style}
+      className={`notification-row${item.readAt ? " is-read" : " is-unread"}`}
+    >
+      <p className="notification-copy">{eventCopy(item)}</p>
+      <time dateTime={item.createdAt}>{formatNotificationDate(item.createdAt)}</time>
+    </li>
+  );
+}
 
 export function NotificationsInbox({ initialPage }: { initialPage: NotificationPage }) {
   const [items, setItems] = useState(initialPage.items);
@@ -25,6 +63,25 @@ export function NotificationsInbox({ initialPage }: { initialPage: NotificationP
   const [unreadCount, setUnreadCount] = useState(initialPage.unreadCount);
   const [pending, setPending] = useState<"read" | "more" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const listRef = useRef<HTMLOListElement>(null);
+  const [scrollMargin, setScrollMargin] = useState(0);
+  const virtualized = items.length > VIRTUALIZE_THRESHOLD;
+
+  useLayoutEffect(() => {
+    if (!virtualized || !listRef.current) return;
+    const top = listRef.current.getBoundingClientRect().top + window.scrollY;
+    setScrollMargin((current) => (Math.abs(current - top) < 1 ? current : top));
+  }, [virtualized, items.length]);
+
+  const virtualizer = useWindowVirtualizer({
+    count: virtualized ? items.length : 0,
+    estimateSize: () => ESTIMATED_ROW_HEIGHT,
+    overscan: OVERSCAN_ROWS,
+    scrollMargin,
+    initialOffset: 0,
+    initialRect: { width: 1000, height: 1600 },
+    getItemKey: (index) => items[index]?.id ?? index,
+  });
 
   const markRead = async () => {
     if (!unreadCount || pending) return;
@@ -52,7 +109,11 @@ export function NotificationsInbox({ initialPage }: { initialPage: NotificationP
       const response = await fetch(`/api/notifications?limit=20&cursor=${encodeURIComponent(nextCursor)}`, { credentials: "same-origin", cache: "no-store" });
       if (!response.ok) throw new Error("request failed");
       const body = (await response.json()) as { notifications: NotificationItem[]; nextCursor: string | null; hasMore: boolean; unreadCount: number };
-      setItems((current) => [...current, ...body.notifications]);
+      setItems((current) => {
+        const seen = new Set(current.map((item) => item.id));
+        const additions = body.notifications.filter((item) => !seen.has(item.id));
+        return additions.length ? [...current, ...additions] : current;
+      });
       setNextCursor(body.nextCursor);
       setHasMore(body.hasMore);
       setUnreadCount(body.unreadCount);
@@ -73,14 +134,33 @@ export function NotificationsInbox({ initialPage }: { initialPage: NotificationP
       </div>
       {error ? <p className="notifications-error" role="alert">{error}</p> : null}
       {items.length ? (
-        <ol className="notification-list">
-          {items.map((item) => (
-            <li className={`notification-row${item.readAt ? " is-read" : " is-unread"}`} key={item.id}>
-              <p className="notification-copy">{eventCopy(item)}</p>
-              <time dateTime={item.createdAt}>{item.createdAt.slice(0, 10)}</time>
-            </li>
-          ))}
-        </ol>
+        virtualized ? (
+          <ol
+            ref={listRef}
+            className="notification-list"
+            style={{ height: `${virtualizer.getTotalSize()}px`, position: "relative" }}
+          >
+            {virtualizer.getVirtualItems().map((row) => {
+              const item = items[row.index];
+              if (!item) return null;
+              return (
+                <NotificationRow
+                  key={item.id}
+                  item={item}
+                  measureRef={virtualizer.measureElement}
+                  rowIndex={row.index}
+                  rowStart={row.start - virtualizer.options.scrollMargin}
+                />
+              );
+            })}
+          </ol>
+        ) : (
+          <ol ref={listRef} className="notification-list">
+            {items.map((item) => (
+              <NotificationRow key={item.id} item={item} />
+            ))}
+          </ol>
+        )
       ) : (
         <p className="notifications-empty">Nothing here yet. New follows and conversation activity will appear here.</p>
       )}

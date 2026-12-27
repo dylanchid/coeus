@@ -66,7 +66,7 @@ export function ProfileFollowList({
               <Link href={`/@${person.handle}`} className="follow-list-link">
                 {person.avatarUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element -- user-uploaded Supabase Storage URL, deliberately not routed through the optimizer
-                  <img className="follow-list-avatar" src={person.avatarUrl} alt="" aria-hidden="true" />
+                  <img className="follow-list-avatar" src={person.avatarUrl} alt="" width={40} height={40} decoding="async" aria-hidden="true" />
                 ) : (
                   <span className="follow-list-avatar-fallback" aria-hidden="true">
                     {avatarInitials(person.displayName)}

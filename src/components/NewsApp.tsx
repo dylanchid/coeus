@@ -5,6 +5,7 @@ import {
   useEffect,
   useMemo,
 } from "react";
+import dynamic from "next/dynamic";
 import { useFeedQuery } from "@/hooks/useFeedQuery";
 import { useNewsPrefs } from "@/hooks/useNewsPrefs";
 import { useSearchField } from "@/hooks/useSearchField";
@@ -25,9 +26,13 @@ import { ReaderReturnBar } from "./ReaderReturnBar";
 import {
   dismissFirstRunHint,
   FirstRunReaderHint,
-  FirstRunSetup,
   useFirstRunSetupGate,
 } from "./FirstRunSetup";
+
+const FirstRunSetup = dynamic(
+  () => import("./FirstRunSetup").then((mod) => mod.FirstRunSetup),
+  { ssr: false }
+);
 import { useAuth } from "./AuthProvider";
 
 const EMPTY_SOURCE_IDS: string[] = [];

@@ -1,6 +1,7 @@
 "use client";
 
-import { memo, useMemo } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { formatEngagement } from "@/lib/conversations/engagement";
 import { rankStories, type RankingReason } from "@/lib/feeds/ranking";
 import { compileHighlightRegex, splitHighlightParts } from "@/lib/feeds/search";
@@ -139,6 +140,10 @@ function highlightWithRegex(text: string, re: RegExp | null) {
   );
 }
 
+const STORY_VIRTUALIZE_THRESHOLD = 40;
+const STORY_ESTIMATED_ROW_HEIGHT = 120;
+const STORY_OVERSCAN_ROWS = 6;
+
 function StoryFeedInner({
   sources,
   view,
@@ -184,6 +189,26 @@ function StoryFeedInner({
     return perStory;
   }, [stories, queryTerms]);
 
+  const listRef = useRef<HTMLOListElement>(null);
+  const [scrollMargin, setScrollMargin] = useState(0);
+  const virtualized = stories.length > STORY_VIRTUALIZE_THRESHOLD;
+
+  useLayoutEffect(() => {
+    if (!virtualized || !listRef.current) return;
+    const top = listRef.current.getBoundingClientRect().top + window.scrollY;
+    setScrollMargin((current) => (Math.abs(current - top) < 1 ? current : top));
+  }, [virtualized, stories.length]);
+
+  const virtualizer = useWindowVirtualizer({
+    count: virtualized ? stories.length : 0,
+    estimateSize: () => STORY_ESTIMATED_ROW_HEIGHT,
+    overscan: STORY_OVERSCAN_ROWS,
+    scrollMargin,
+    initialOffset: 0,
+    initialRect: { width: 1000, height: 1600 },
+    getItemKey: (index) => stories[index]?.key ?? index,
+  });
+
   if (!stories.length) {
     return (
       <p className="empty-grid">
@@ -191,6 +216,97 @@ function StoryFeedInner({
       </p>
     );
   }
+
+  const renderStoryRow = (
+    story: Story,
+    index: number,
+    measureRef?: (element: HTMLElement | null) => void,
+    rowStart?: number,
+  ) => {
+    const engagement = story.article.engagement
+      ? formatEngagement(story.article.engagement)
+      : null;
+    const highlightRe = highlightRegexByStory.get(story.key) ?? null;
+    const isSeen = seenArticleIds?.has(story.article.id) ?? false;
+    const style = rowStart === undefined
+      ? undefined
+      : { position: "absolute" as const, top: 0, left: 0, width: "100%", transform: `translateY(${rowStart}px)` };
+    return (
+      <li key={story.key} ref={measureRef} data-index={index} style={style} className={`story-item${isSeen ? " is-seen" : ""}`}>
+        <div className="story-meta">
+          {story.sourceHomeUrl ? (
+            <a href={story.sourceHomeUrl} target="_blank" rel="noreferrer">
+              {story.sourceName}<ExternalLinkHint />
+            </a>
+          ) : (
+            <span>{story.sourceName}</span>
+          )}
+          <span aria-hidden="true"> · </span>
+          <span>{story.sourceTopic}</span>
+          {story.article.ageLabel ? (
+            <><span aria-hidden="true"> · </span><span>{story.article.ageLabel}</span></>
+          ) : null}
+          {detailed && story.article.author ? (
+            <><span aria-hidden="true"> · </span><span>{story.article.author}</span></>
+          ) : null}
+          {detailed && engagement ? (
+            <><span aria-hidden="true"> · </span><span>{engagement}</span></>
+          ) : null}
+          {view === "ranked" ? (
+            <>
+              <span aria-hidden="true"> · </span>
+              <strong className="story-score">Score {story.score ?? 0}</strong>
+              <details className="story-rank-details">
+                <summary>Why this score</summary>
+                <span>{(story.reasons ?? []).map((reason, reasonIndex) => (
+                  <span key={`${reason.label}:${reasonIndex}`}>
+                    {reasonIndex ? <span aria-hidden="true"> · </span> : null}
+                    {reason.label} {reason.points > 0 ? "+" : ""}{reason.points}
+                  </span>
+                ))}</span>
+              </details>
+            </>
+          ) : null}
+        </div>
+        <h2 className="story-title">
+          <a href={story.article.url} target="_blank" rel="noreferrer" onClick={(event) => {
+            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            onOpen(story.article, story.sourceName, story.sourceHomeUrl, story.sourceTopic);
+          }}>
+            {highlightWithRegex(story.article.title, highlightRe)}<ExternalLinkHint />
+          </a>
+        </h2>
+        {detailed && story.article.summary ? (
+          <p className="story-summary">
+            {highlightWithRegex(story.article.summary, highlightRe)}
+          </p>
+        ) : null}
+        <span className="story-actions">
+          {onToggleSeen ? (
+            <button
+              type="button"
+              className="story-save story-seen-btn"
+              aria-pressed={isSeen}
+              onClick={() => onToggleSeen(story.article.id)}
+            >
+              {isSeen ? "mark unread" : "mark read"}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="story-save"
+            aria-pressed={savedArticleIds.has(story.article.id)}
+            onClick={() => onSave(story.article, story.sourceName, story.sourceTopic)}
+            disabled={savedArticleIds.has(story.article.id)}
+          >
+            {savedArticleIds.has(story.article.id) ? "saved to archive" : "+ save to archive"}
+          </button>
+          <button type="button" className="story-save" onClick={() => onShare(story.article, story.sourceName, story.sourceTopic)}>share ↗</button>
+        </span>
+      </li>
+    );
+  };
 
   return (
     <section className={`story-feed is-${representation}`} aria-label={`${view === "top" ? "Top" : view === "focus" ? "Focus" : "Ranked"} stories`}>
@@ -201,90 +317,28 @@ function StoryFeedInner({
             ? "Focus: every story is ordered by published time, newest first."
             : "Ranked: keyword relevance, source preference, recency, normalized engagement, and diversity. Every point is shown below."}
       </p>
-      <ol className="story-list">
-        {stories.map((story) => {
-          const engagement = story.article.engagement
-            ? formatEngagement(story.article.engagement)
-            : null;
-          const highlightRe = highlightRegexByStory.get(story.key) ?? null;
-          const isSeen = seenArticleIds?.has(story.article.id) ?? false;
-          return (
-            <li key={story.key} className={`story-item${isSeen ? " is-seen" : ""}`}>
-              <div className="story-meta">
-                {story.sourceHomeUrl ? (
-                  <a href={story.sourceHomeUrl} target="_blank" rel="noreferrer">
-                    {story.sourceName}<ExternalLinkHint />
-                  </a>
-                ) : (
-                  <span>{story.sourceName}</span>
-                )}
-                <span aria-hidden="true"> · </span>
-                <span>{story.sourceTopic}</span>
-                {story.article.ageLabel ? (
-                  <><span aria-hidden="true"> · </span><span>{story.article.ageLabel}</span></>
-                ) : null}
-                {detailed && story.article.author ? (
-                  <><span aria-hidden="true"> · </span><span>{story.article.author}</span></>
-                ) : null}
-                {detailed && engagement ? (
-                  <><span aria-hidden="true"> · </span><span>{engagement}</span></>
-                ) : null}
-                {view === "ranked" ? (
-                  <>
-                    <span aria-hidden="true"> · </span>
-                    <strong className="story-score">Score {story.score ?? 0}</strong>
-                    <details className="story-rank-details">
-                      <summary>Why this score</summary>
-                      <span>{(story.reasons ?? []).map((reason, index) => (
-                        <span key={`${reason.label}:${index}`}>
-                          {index ? <span aria-hidden="true"> · </span> : null}
-                          {reason.label} {reason.points > 0 ? "+" : ""}{reason.points}
-                        </span>
-                      ))}</span>
-                    </details>
-                  </>
-                ) : null}
-              </div>
-              <h2 className="story-title">
-                <a href={story.article.url} target="_blank" rel="noreferrer" onClick={(event) => {
-                  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                  event.preventDefault();
-                  onOpen(story.article, story.sourceName, story.sourceHomeUrl, story.sourceTopic);
-                }}>
-                  {highlightWithRegex(story.article.title, highlightRe)}<ExternalLinkHint />
-                </a>
-              </h2>
-              {detailed && story.article.summary ? (
-                <p className="story-summary">
-                  {highlightWithRegex(story.article.summary, highlightRe)}
-                </p>
-              ) : null}
-              <span className="story-actions">
-                {onToggleSeen ? (
-                  <button
-                    type="button"
-                    className="story-save story-seen-btn"
-                    aria-pressed={isSeen}
-                    onClick={() => onToggleSeen(story.article.id)}
-                  >
-                    {isSeen ? "mark unread" : "mark read"}
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  className="story-save"
-                  aria-pressed={savedArticleIds.has(story.article.id)}
-                  onClick={() => onSave(story.article, story.sourceName, story.sourceTopic)}
-                  disabled={savedArticleIds.has(story.article.id)}
-                >
-                  {savedArticleIds.has(story.article.id) ? "saved to archive" : "+ save to archive"}
-                </button>
-                <button type="button" className="story-save" onClick={() => onShare(story.article, story.sourceName, story.sourceTopic)}>share ↗</button>
-              </span>
-            </li>
-          );
-        })}
-      </ol>
+      {virtualized ? (
+        <ol
+          ref={listRef}
+          className="story-list"
+          style={{ height: `${virtualizer.getTotalSize()}px`, position: "relative" }}
+        >
+          {virtualizer.getVirtualItems().map((row) => {
+            const story = stories[row.index];
+            if (!story) return null;
+            return renderStoryRow(
+              story,
+              row.index,
+              virtualizer.measureElement,
+              row.start - virtualizer.options.scrollMargin,
+            );
+          })}
+        </ol>
+      ) : (
+        <ol ref={listRef} className="story-list">
+          {stories.map((story, index) => renderStoryRow(story, index))}
+        </ol>
+      )}
     </section>
   );
 }

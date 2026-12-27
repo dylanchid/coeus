@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import type { ArchiveCollection, ArchiveData, ArchiveItem, CollectionVisibility } from "@/lib/archive";
 import { addItemsToCollection } from "@/lib/archive/archiveDomain";
 import { checkArchiveBudget } from "@/lib/archive/archiveBudget";
@@ -10,12 +11,22 @@ import { useAuth } from "./AuthProvider";
 import { AppShell } from "./AppShell";
 import { ArchiveSidebar } from "./ArchiveSidebar";
 import { ArchiveList } from "./ArchiveList";
-import { PasteLinksDialog } from "./PasteLinksDialog";
-import { ImportReadingLifeDialog } from "./ImportReadingLifeDialog";
-import { MobilePublishSheet } from "./MobilePublishSheet";
 import { useArchiveFilters } from "./useArchiveFilters";
 import { usePublications } from "./usePublications";
 import { useArchiveRecovery } from "./useArchiveRecovery";
+
+const PasteLinksDialog = dynamic(
+  () => import("./PasteLinksDialog").then((mod) => mod.PasteLinksDialog),
+  { ssr: false }
+);
+const ImportReadingLifeDialog = dynamic(
+  () => import("./ImportReadingLifeDialog").then((mod) => mod.ImportReadingLifeDialog),
+  { ssr: false }
+);
+const MobilePublishSheet = dynamic(
+  () => import("./MobilePublishSheet").then((mod) => mod.MobilePublishSheet),
+  { ssr: false }
+);
 
 /** Archive workflows plus the page body, exported as a focused UI-test seam. */
 export function ArchiveWorkspace() {
@@ -140,7 +151,7 @@ export function ArchiveWorkspace() {
       <div className="archive-workspace"><ArchiveSidebar data={data} collectionId={collectionId} setCollectionId={setCollectionId} selectedCollection={selectedCollection} newCollection={newCollection} setNewCollection={setNewCollection} newCollectionVisibility={newCollectionVisibility} setNewCollectionVisibility={setNewCollectionVisibility} composerOpen={composerOpen} setComposerOpen={setComposerOpen} createCollection={createCollection} exportMarkdown={exportMarkdown} exportCsv={exportCsv} exportArchiveJson={exportArchiveJson} publication={currentPublication} publishBusy={publishBusy} publishCollection={(visibility, note, attribution) => void publishSelected(visibility, note, attribution)} unpublishCollection={() => void unpublishCollection(selectedCollection!.id)} onOpenMobilePublish={() => setMobilePublishOpen(true)} onPasteLinks={canPaste ? () => setPasteOpen(true) : undefined} onOpenImport={() => setImportOpen(true)} sync={sync} retrySync={retrySync} revisions={recovery.revisions} contentSnapshots={recovery.contentSnapshots} recoveryBusy={recovery.recoveryBusy} refreshRecovery={recovery.refreshRecovery} restoreRevision={recovery.restoreRevision} auth={auth} accountBusy={accountBusy} signOut={signOut} deleteAccount={deleteAccount} onNotice={setShareNotice} />
         <ArchiveList data={data} query={filters.query} setQuery={filters.setQuery} filter={filters.filter} setFilter={filters.setFilter} sort={filters.sort} setSort={filters.setSort} counts={filters.counts} visible={filters.visible} patchItem={patchItem} recoveryBusy={recovery.recoveryBusy} captureContent={recovery.captureContent} onNotice={setShareNotice} shareNotice={shareNotice} selectMode={selectMode} setSelectMode={setSelectMode} selectedIds={selectedIdsReadonly} onToggleSelected={toggleSelected} onSelectAllVisible={selectAllVisible} bulkTargetCollectionId={bulkTargetCollectionId} setBulkTargetCollectionId={setBulkTargetCollectionId} onBulkAddToCollection={bulkAddToCollection} />
       </div>
-      {canPaste && selectedCollection ? (
+      {canPaste && selectedCollection && pasteOpen ? (
         <PasteLinksDialog
           open={pasteOpen}
           onClose={() => setPasteOpen(false)}
@@ -151,16 +162,19 @@ export function ArchiveWorkspace() {
           onNotice={setShareNotice}
         />
       ) : null}
-      <ImportReadingLifeDialog
-        open={importOpen}
-        onClose={() => setImportOpen(false)}
-        data={data}
-        onApply={applyArchive}
-        onNotice={setShareNotice}
-        onSelectCollection={setCollectionId}
-      />
-      <MobilePublishSheet
-        open={mobilePublishOpen}
+      {importOpen ? (
+        <ImportReadingLifeDialog
+          open={importOpen}
+          onClose={() => setImportOpen(false)}
+          data={data}
+          onApply={applyArchive}
+          onNotice={setShareNotice}
+          onSelectCollection={setCollectionId}
+        />
+      ) : null}
+      {mobilePublishOpen ? (
+        <MobilePublishSheet
+          open={mobilePublishOpen}
         onClose={() => setMobilePublishOpen(false)}
         data={data}
         collectionId={collectionId}
@@ -189,6 +203,7 @@ export function ArchiveWorkspace() {
         }}
         signInHref="/signin?next=/archive"
       />
+      ) : null}
   </div>;
 }
 

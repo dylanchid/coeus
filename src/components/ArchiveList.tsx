@@ -63,13 +63,19 @@ export function ArchiveList({ data, query, setQuery, filter, setFilter, sort, se
   const [scrollMargin, setScrollMargin] = useState(0);
   // The list scrolls with the document, so rows are positioned relative to the
   // list's own offset from the top of the page (controls and notices sit above).
-  // Runs after every render on purpose: the offset shifts when notices appear.
-  // The functional update bails out once the value is stable, so it can't loop.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
-    const top = listRef.current ? listRef.current.getBoundingClientRect().top + window.scrollY : 0;
-    setScrollMargin((current) => (Math.abs(current - top) < 1 ? current : top));
-  });
+    const node = listRef.current;
+    if (!node) return;
+    const measure = () => {
+      const top = node.getBoundingClientRect().top + window.scrollY;
+      setScrollMargin((current) => (Math.abs(current - top) < 1 ? current : top));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [visible.length, shareNotice]);
   // Rows holding the focused control or the open publish panel stay mounted even
   // when scrolled away, so an unsaved note draft or panel state is never dropped.
   const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
