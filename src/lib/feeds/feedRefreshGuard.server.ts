@@ -1,6 +1,6 @@
 import "server-only";
 
-import { e2eTestOverridesEnabled } from "@/lib/devAuth.server";
+import { e2eTestOverridesEnabled } from "../devAuth.server.ts";
 import { FixedWindowBudget, type BudgetDecision } from "../fixedWindowBudget";
 
 const REFRESH_SOURCE_BUDGET = 80;

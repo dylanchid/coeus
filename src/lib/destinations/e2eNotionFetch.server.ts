@@ -1,4 +1,4 @@
-import { e2eTestOverridesEnabled } from "@/lib/devAuth.server";
+import { e2eTestOverridesEnabled } from "../devAuth.server.ts";
 
 /**
  * Deterministic Notion API responses for the disposable Playwright stack.
