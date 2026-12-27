@@ -29,10 +29,6 @@ export type ReaderSlashContext = {
 };
 
 type ChromeValue = {
-  slashOpen: boolean;
-  openSlash: () => void;
-  closeSlash: () => void;
-  toggleSlash: () => void;
   settingsOpen: boolean;
   /** Opens Settings; pass a tab to land on it (anything else keeps the last tab). */
   openSettings: (tab?: SettingsTab) => void;
@@ -46,44 +42,21 @@ type ChromeValue = {
 const ChromeContext = createContext<ChromeValue | null>(null);
 
 export function ChromeProvider({ children }: { children: ReactNode }) {
-  const [slashOpen, setSlashOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
   const [readerSlash, setReaderSlash] = useState<ReaderSlashContext | null>(null);
 
-  const openSlash = useCallback(() => {
-    setSettingsOpen(false);
-    setSlashOpen(true);
-  }, []);
-  const closeSlash = useCallback(() => setSlashOpen(false), []);
-  const toggleSlash = useCallback(() => {
-    setSlashOpen((open) => {
-      if (open) return false;
-      setSettingsOpen(false);
-      return true;
-    });
-  }, []);
-
   const openSettings = useCallback((tab?: SettingsTab) => {
-    setSlashOpen(false);
     setSettingsTab(typeof tab === "string" ? tab : null);
     setSettingsOpen(true);
   }, []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const toggleSettings = useCallback(() => {
-    setSettingsOpen((open) => {
-      if (open) return false;
-      setSlashOpen(false);
-      return true;
-    });
+    setSettingsOpen((open) => !open);
   }, []);
 
   const value = useMemo(
     () => ({
-      slashOpen,
-      openSlash,
-      closeSlash,
-      toggleSlash,
       settingsOpen,
       openSettings,
       settingsTab,
@@ -93,10 +66,6 @@ export function ChromeProvider({ children }: { children: ReactNode }) {
       setReaderSlash,
     }),
     [
-      slashOpen,
-      openSlash,
-      closeSlash,
-      toggleSlash,
       settingsOpen,
       openSettings,
       settingsTab,

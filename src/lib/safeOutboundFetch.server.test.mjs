@@ -6,7 +6,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { fetchValidatedHttps, OutboundResponseTooLargeError } from "./safeOutboundFetch.server.ts";
+import {
+  fetchValidatedHttps,
+  fetchValidatedHttpsWithRedirects,
+  isUnsafeIp,
+  OutboundResponseTooLargeError,
+  UnsafeOutboundUrlError,
+} from "./safeOutboundFetch.server.ts";
 
 async function withServer(handler, run) {
   const directory = await mkdtemp(join(tmpdir(), "coeus-https-"));
@@ -54,4 +60,45 @@ test("fetchValidatedHttps aborts a real streaming response once its byte limit i
   }, async (url) => {
     await assert.rejects(() => fetchValidatedHttps(url, "127.0.0.1", 4, {}, 4), OutboundResponseTooLargeError);
   });
+});
+
+test("isUnsafeIp blocks NAT64, 6to4, Teredo, and dotted IPv4-mapped private addresses (F-30/F-39)", () => {
+  for (const unsafe of [
+    "::ffff:127.0.0.1",
+    "::ffff:10.0.0.1",
+    "::ffff:169.254.169.254",
+    "64:ff9b::7f00:1",
+    "64:ff9b::10.0.0.1",
+    "64:ff9b:1::8.8.8.8",
+    "2002:7f00:0001::1",
+    "2002:0a00:0001::1",
+    "2001:0000:4136:e378:8000:63bf:3fff:fdd2",
+  ]) {
+    assert.equal(isUnsafeIp(unsafe), true, `expected ${unsafe} to be unsafe`);
+  }
+  for (const safe of [
+    "::ffff:93.184.216.34",
+    "64:ff9b::5db8:d822",
+    "2002:5db8:d822::1",
+    "2606:4700:4700::1111",
+  ]) {
+    assert.equal(isUnsafeIp(safe), false, `expected ${safe} to be safe`);
+  }
+});
+
+test("fetchValidatedHttpsWithRedirects re-validates redirect targets and blocks unsafe hops", async () => {
+  const resolve = async (hostname) => {
+    if (hostname === "public.example") return [{ address: "93.184.216.34", family: 4 }];
+    if (hostname === "internal.example") return [{ address: "127.0.0.1", family: 4 }];
+    return [];
+  };
+  await assert.rejects(
+    () =>
+      fetchValidatedHttpsWithRedirects("https://public.example/start", {
+        resolve,
+        fetcher: async () =>
+          new Response(null, { status: 302, headers: { location: "https://internal.example/secret" } }),
+      }),
+    UnsafeOutboundUrlError,
+  );
 });

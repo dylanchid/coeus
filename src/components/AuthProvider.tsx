@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase.client";
 import type { Profile } from "@/lib/profiles/profile";
 
@@ -92,24 +92,40 @@ export function AuthProvider({
   const [status, setStatus] = useState<AuthStatus>(supabase ? "loading" : "signed-out");
   const [user, setUser] = useState<AuthUser | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const resolvedUserIdRef = useRef<string | null | undefined>(undefined);
+  const profileGenerationRef = useRef(0);
+  const profileAbortRef = useRef<AbortController | null>(null);
 
   const loadProfile = useCallback(async (signedIn: boolean) => {
+    profileAbortRef.current?.abort();
+    const generation = ++profileGenerationRef.current;
     if (!signedIn) {
+      profileAbortRef.current = null;
       setProfile(null);
       setStatus("signed-out");
       return;
     }
+    const controller = new AbortController();
+    profileAbortRef.current = controller;
     try {
-      const response = await fetch("/api/account/profile", { credentials: "same-origin", cache: "no-store" });
+      const response = await fetch("/api/account/profile", {
+        credentials: "same-origin",
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (generation !== profileGenerationRef.current) return;
       if (response.ok) {
         const body = (await response.json()) as { profile: Profile | null };
+        if (generation !== profileGenerationRef.current) return;
         setProfile(body.profile);
         setStatus(body.profile ? "ready" : "needs-profile");
         return;
       }
     } catch {
+      if (controller.signal.aborted || generation !== profileGenerationRef.current) return;
       /* fall through to the conservative default below */
     }
+    if (generation !== profileGenerationRef.current) return;
     // Signed in but the profile endpoint is unreachable: treat as onboarding-pending
     // rather than locking the user out of the app.
     setProfile(null);
@@ -122,15 +138,21 @@ export function AuthProvider({
 
     const applySession = (session: SessionLike | null) => {
       if (!active) return;
+      const nextUserId = session?.user?.id ?? null;
+      if (resolvedUserIdRef.current === nextUserId) return;
+      resolvedUserIdRef.current = nextUserId;
       setUser(session?.user ? toAuthUser(session.user) : null);
       void loadProfile(Boolean(session?.user));
     };
 
-    void supabase.auth.getSession().then(({ data }) => applySession(data.session));
     const { data } = supabase.auth.onAuthStateChange((_event, session) => applySession(session));
+    void supabase.auth.getSession().then(({ data: sessionData }) => {
+      if (resolvedUserIdRef.current === undefined) applySession(sessionData.session);
+    });
 
     return () => {
       active = false;
+      profileAbortRef.current?.abort();
       data.subscription.unsubscribe();
     };
   }, [supabase, loadProfile]);

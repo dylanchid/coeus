@@ -1,4 +1,5 @@
 import { test as base, expect, type Page } from "@playwright/test";
+import { collectTelemetry } from "./verificationTelemetry";
 import { newEstablishedUser, newFreshUser, type TestUser } from "./testUsers";
 
 /**
@@ -80,11 +81,16 @@ interface AuthFixtures {
 
 export const test = base.extend<AuthFixtures>({
   firstRun: [false, { option: true }],
-  page: async ({ page, firstRun }, use) => {
+  page: async ({ page, firstRun }, use, testInfo) => {
+    const telemetry = collectTelemetry(page);
     if (!firstRun) {
       await seedFirstRunSkipped(page);
     }
-    await use(page);
+    try { await use(page); }
+    finally {
+      telemetry.dispose();
+      await testInfo.attach("verification-telemetry", { body: JSON.stringify(telemetry.events), contentType: "application/json" });
+    }
   },
   freshUserPage: async ({ page }, use) => {
     // A brand-new identity each test: the onboarding journey creates a profile

@@ -1,18 +1,23 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useEffect } from "react";
+import { useCallback, useEffect, useMemo } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { UserPrefs } from "@/lib/types";
-import { useArchive, usePreferences } from "./AppProviders";
+import { useOptionalArchive, usePreferences } from "./AppProviders";
 import { useChrome } from "./ChromeProvider";
 import { PrimaryNav, type AppSection } from "./PrimaryNav";
-import { SettingsPanel } from "./SettingsPanel";
 import { HeaderSearch, FOCUS_HEADER_SEARCH_EVENT } from "./HeaderSearch";
 import { SettingsMenu } from "./SettingsMenu";
 import { NotificationsButton } from "./NotificationsButton";
 import { AccountMenu } from "./AccountMenu";
+
+const SettingsPanel = dynamic(
+  () => import("./SettingsPanel").then((mod) => mod.SettingsPanel),
+  { ssr: false }
+);
 import { useAuth } from "./AuthProvider";
 
 function focusHeaderSearch(command: boolean) {
@@ -40,7 +45,10 @@ export function SiteHeader({
   subline?: ReactNode;
 }) {
   const { prefs, updatePrefs, persistence: prefsPersistence, retryPersistence: retryPrefs } = usePreferences();
-  const { archive, persistence: archivePersistence, retryPersistence: retryArchive } = useArchive();
+  const archiveState = useOptionalArchive();
+  const archive = archiveState?.archive ?? null;
+  const archivePersistence = archiveState?.persistence ?? { status: "idle" as const };
+  const retryArchive = archiveState?.retryPersistence;
   const chrome = useChrome();
   const router = useRouter();
   const { status: authStatus } = useAuth();
@@ -94,20 +102,32 @@ export function SiteHeader({
 
   const retryPersistence = () => {
     if (prefsPersistence.status === "error") retryPrefs();
-    if (archivePersistence.status === "error") void retryArchive();
+    if (archivePersistence.status === "error" && retryArchive) void retryArchive();
   };
 
-  const commandContext = prefs
-    ? {
-        prefs,
-        currentSection: section,
-        onPrefs: updatePrefs,
-        onOpenSettings: chrome.openSettings,
-        onExportPrefs: () => downloadPrefs(prefs),
-        onNavigate: (href: string) => router.push(href),
-        reader: chrome.readerSlash ?? undefined,
-      }
-    : null;
+  const handleExportPrefs = useCallback(() => {
+    if (prefs) downloadPrefs(prefs);
+  }, [prefs]);
+
+  const handleNavigate = useCallback((href: string) => {
+    router.push(href);
+  }, [router]);
+
+  const commandContext = useMemo(
+    () =>
+      prefs
+        ? {
+            prefs,
+            currentSection: section,
+            onPrefs: updatePrefs,
+            onOpenSettings: chrome.openSettings,
+            onExportPrefs: handleExportPrefs,
+            onNavigate: handleNavigate,
+            reader: chrome.readerSlash ?? undefined,
+          }
+        : null,
+    [prefs, section, updatePrefs, chrome.openSettings, handleExportPrefs, handleNavigate, chrome.readerSlash],
+  );
 
   return (
     <header className="site-header">
@@ -128,14 +148,16 @@ export function SiteHeader({
           {prefs && commandContext ? (
             <>
               <SettingsMenu onOpenSettings={chrome.openSettings} onExportPrefs={() => downloadPrefs(prefs)} />
-              <SettingsPanel
-                open={chrome.settingsOpen}
-                prefs={prefs}
-                onClose={chrome.closeSettings}
-                onChange={updatePrefs}
-                initialTab={section === "reader" ? "reading" : "appearance"}
-                tab={chrome.settingsTab}
-              />
+              {chrome.settingsOpen ? (
+                <SettingsPanel
+                  open={chrome.settingsOpen}
+                  prefs={prefs}
+                  onClose={chrome.closeSettings}
+                  onChange={updatePrefs}
+                  initialTab={section === "reader" ? "reading" : "appearance"}
+                  tab={chrome.settingsTab}
+                />
+              ) : null}
             </>
           ) : null}
         </div>

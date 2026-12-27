@@ -82,9 +82,14 @@ function makePrefs() {
     font: "mono" as const,
     palette: "ink" as const,
     density: "comfortable" as const,
+    measure: "standard" as const,
+    lineHeight: "normal" as const,
     keywordRules: [],
     sourceWeights: {},
     sourceRatings: {},
+    hideSeen: false,
+    collapsedSources: [],
+    keywordWatches: [],
   };
 }
 

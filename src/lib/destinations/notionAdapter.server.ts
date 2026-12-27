@@ -66,6 +66,8 @@ export class NotionAdapter implements DestinationAdapter {
   private readonly fetcher: typeof fetch;
   private readonly retryOptions: RetryOptions;
   private idPropertyReady: Promise<DestinationPushResult | null> | null = null;
+  private preloadedPages = new Map<string, string>();
+  private indexLoaded = false;
 
   constructor(config: NotionConfig, token: string, fetcher: typeof fetch = fetch, retryOptions: RetryOptions = {}) {
     this.config = config;
@@ -138,14 +140,70 @@ export class NotionAdapter implements DestinationAdapter {
     return body.results?.[0] ?? null;
   }
 
+  /**
+   * Batch-index every existing `Coeus ID -> page_id` mapping in the target
+   * Notion database once per tick so fresh connects avoid N per-item queries.
+   */
+  async preloadExistingPages(): Promise<DestinationPushResult | null> {
+    if (this.indexLoaded) return null;
+    const index = new Map<string, string>();
+    let cursor: string | undefined;
+
+    for (;;) {
+      const payload: Record<string, unknown> = {
+        filter: { property: ITEM_ID_PROPERTY, rich_text: { is_not_empty: true } },
+        page_size: 100,
+        ...(cursor ? { start_cursor: cursor } : {}),
+      };
+      let response = await this.request(`${NOTION_API}/databases/${this.config.databaseId}/query`, {
+        method: "POST",
+        headers: notionHeaders(this.token),
+        body: JSON.stringify(payload),
+      });
+      if (await this.isMissingPropertyResponse(response)) {
+        const propertyFailure = await this.ensureIdProperty();
+        if (propertyFailure) return propertyFailure;
+        response = await this.request(`${NOTION_API}/databases/${this.config.databaseId}/query`, {
+          method: "POST",
+          headers: notionHeaders(this.token),
+          body: JSON.stringify(payload),
+        });
+      }
+      const failure = await mappedFailure(response);
+      if (failure) return failure;
+
+      const body = (await response.json()) as {
+        results?: { id: string; properties?: Record<string, { rich_text?: { plain_text?: string; text?: { content?: string } }[] }> }[];
+        has_more?: boolean;
+        next_cursor?: string | null;
+      };
+      for (const page of body.results ?? []) {
+        const richText = page.properties?.[ITEM_ID_PROPERTY]?.rich_text;
+        const itemId = richText?.map((part) => part.plain_text ?? part.text?.content ?? "").join("").trim();
+        if (itemId) index.set(itemId, page.id);
+      }
+      if (!body.has_more || !body.next_cursor) break;
+      cursor = body.next_cursor;
+    }
+
+    this.preloadedPages = index;
+    this.indexLoaded = true;
+    return null;
+  }
+
   async pushUpsert(item: ArchiveItem, existingExternalRef: string | null): Promise<DestinationPushResult> {
     if (!existingExternalRef) {
-      const found = await this.findPageByItemId(item.id);
-      if (found && "ok" in found) return found;
-      if (found) {
-        // A previous attempt created this page but never recorded its ref.
-        existingExternalRef = found.id;
+      if (this.indexLoaded) {
+        existingExternalRef = this.preloadedPages.get(item.id) ?? null;
       } else {
+        const found = await this.findPageByItemId(item.id);
+        if (found && "ok" in found) return found;
+        if (found) {
+          // A previous attempt created this page but never recorded its ref.
+          existingExternalRef = found.id;
+        }
+      }
+      if (!existingExternalRef) {
         const response = await this.request(`${NOTION_API}/pages`, {
           method: "POST",
           headers: notionHeaders(this.token),
@@ -165,7 +223,7 @@ export class NotionAdapter implements DestinationAdapter {
     const response = await this.request(`${NOTION_API}/pages/${existingExternalRef}`, {
       method: "PATCH",
       headers: notionHeaders(this.token),
-      body: JSON.stringify({ properties: titleProperty(item) }),
+      body: JSON.stringify({ archived: false, properties: titleProperty(item) }),
     });
     const titleFailure = await mappedFailure(response);
     if (titleFailure) return titleFailure;
@@ -210,6 +268,9 @@ export class NotionAdapter implements DestinationAdapter {
       headers: notionHeaders(this.token),
       body: JSON.stringify({ archived: true }),
     });
+    if (response.status === 404) {
+      return { ok: true, httpStatus: 404 };
+    }
     const failure = await mappedFailure(response);
     if (failure) return failure;
     return { ok: true, httpStatus: response.status };

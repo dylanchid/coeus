@@ -29,7 +29,11 @@ type Props = {
   showEngagement: boolean;
   onReorder: (orderedIds: string[]) => void;
   onRetry?: (sourceId: string) => Promise<void> | void;
+  collapsedSources?: Set<string>;
+  onToggleCollapse?: (sourceId: string) => void;
   savedArticleIds: Set<string>;
+  seenArticleIds?: Set<string>;
+  onToggleSeen?: (articleId: string) => void;
   onSave: (article: Article, sourceName: string, topic: string) => void;
   onShare: (article: Article, sourceName: string, topic: string) => void;
   onOpen: (article: Article, sourceName: string, sourceHomeUrl: string | undefined, sourceTopic: string) => void;
@@ -45,7 +49,11 @@ function SourceGridInner({
   showEngagement,
   onReorder,
   onRetry,
+  collapsedSources,
+  onToggleCollapse,
   savedArticleIds,
+  seenArticleIds,
+  onToggleSeen,
   onSave,
   onShare,
   onOpen,
@@ -98,7 +106,11 @@ function SourceGridInner({
               showAges={showAges}
               showEngagement={showEngagement}
               onRetry={onRetry}
+              collapsed={collapsedSources?.has(s.id) ?? false}
+              onToggleCollapse={onToggleCollapse}
               savedArticleIds={savedArticleIds}
+              seenArticleIds={seenArticleIds}
+              onToggleSeen={onToggleSeen}
               onSave={onSave}
               onShare={onShare}
               onOpen={onOpen}

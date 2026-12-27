@@ -1,10 +1,15 @@
 "use client";
 
 import { useRef } from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useModalDialog } from "@/hooks/useModalDialog";
 import { useAuth } from "./AuthProvider";
-import { WelcomeForm } from "./WelcomeForm";
+
+const WelcomeForm = dynamic(
+  () => import("./WelcomeForm").then((mod) => mod.WelcomeForm),
+  { ssr: false }
+);
 
 /**
  * Mounted on authenticated surfaces. When a signed-in account has no profile,

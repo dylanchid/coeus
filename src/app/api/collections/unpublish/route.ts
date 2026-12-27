@@ -1,4 +1,5 @@
 import { revalidatePath } from "next/cache";
+import { invalidateCollectionFeedCache } from "@/lib/feeds/feeds.server";
 import { parseUnpublishRequest } from "@/lib/publications/collectionPublication";
 import { handleUnpublishCollection } from "@/lib/publications/collectionPublicationApi";
 import { SupabaseCollectionPublicationStore } from "@/lib/publications/collectionPublicationStore.server";
@@ -33,6 +34,7 @@ export async function POST(request: Request): Promise<Response> {
         store,
       });
       if (slug && response.status === 204) {
+        invalidateCollectionFeedCache(slug);
         revalidatePath(`/c/${slug}`);
         revalidatePath(`/c/${slug}/opengraph-image`);
       }

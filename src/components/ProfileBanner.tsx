@@ -10,7 +10,7 @@ export function ProfileBanner({ view }: { view: PublicProfileView }) {
       <div className="profile-cover" aria-hidden={!view.coverUrl}>
         {view.coverUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img className="profile-cover-media" src={view.coverUrl} alt="" aria-hidden="true" />
+          <img className="profile-cover-media" src={view.coverUrl} alt="" decoding="async" aria-hidden="true" />
         ) : (
           <pre className="profile-cover-generative" aria-hidden="true">
             {generativeCover(view.handle)}
@@ -21,7 +21,7 @@ export function ProfileBanner({ view }: { view: PublicProfileView }) {
       <div className="profile-identity">
         {view.avatarUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img className="profile-avatar" src={view.avatarUrl} alt="" aria-hidden="true" />
+          <img className="profile-avatar" src={view.avatarUrl} alt="" width={88} height={88} decoding="async" aria-hidden="true" />
         ) : (
           <span className="profile-avatar-fallback" aria-hidden="true">
             {avatarInitials(view.displayName)}

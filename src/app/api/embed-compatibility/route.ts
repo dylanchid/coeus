@@ -1,5 +1,5 @@
 import { embedCompatibilityCache } from "@/lib/articles/embedCompatibility.server";
-import { consumeFeedRefreshBudget } from "@/lib/feeds/feedRefreshGuard.server";
+import { consumePreviewBudget } from "@/lib/feeds/feedRefreshGuard.server";
 import { instrument, requestCorrelationId } from "@/lib/serverLog";
 import type { EmbedCompatibility } from "@/lib/types";
 
@@ -30,7 +30,7 @@ export async function GET(request: Request): Promise<Response> {
   }
   if (target.protocol !== "https:") return respond("unknown", 400);
 
-  const budget = consumeFeedRefreshBudget(request, 1);
+  const budget = consumePreviewBudget(request, 1);
   if (!budget.allowed) return respond("unknown", 429);
 
   const compatibility = await instrument(

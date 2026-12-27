@@ -44,6 +44,10 @@ test("rejects malformed cursors", () => {
     Buffer.from("not-a-date|abc", "utf8").toString("base64url"),
     Buffer.from("|leading-separator", "utf8").toString("base64url"),
     Buffer.from("2026-01-01T00:00:00Z|", "utf8").toString("base64url"),
+    Buffer.from("2026-01-01T00:00:00Z|bad,id", "utf8").toString("base64url"),
+    Buffer.from("2026-01-01T00:00:00Z|bad(id)", "utf8").toString("base64url"),
+    Buffer.from("2026-01-01T00:00:00Z|bad id", "utf8").toString("base64url"),
+    Buffer.from("Jan 1 2026|valid-id", "utf8").toString("base64url"),
   ]) {
     assert.equal(decodeProfileFeedCursor(bad), null, `expected null for ${JSON.stringify(bad)}`);
   }

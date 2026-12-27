@@ -38,7 +38,6 @@ const React = await import("react");
 const { useState } = React;
 const { act, cleanup, fireEvent, render, screen, waitFor } = await import("@testing-library/react");
 const { DEFAULT_PREFS } = await import("@/lib/prefs");
-const { SlashMenu } = await import("./SlashMenu");
 const { SettingsPanel } = await import("./SettingsPanel");
 const { AppProviders, useArchive } = await import("./AppProviders");
 const { ShareSheet } = await import("./ShareSheet");
@@ -87,18 +86,6 @@ function stubDestinations(destinations: unknown[], deliveries: Record<string, un
   }) as typeof fetch;
 }
 
-function slashContext(overrides: Record<string, unknown> = {}) {
-  return {
-    prefs: DEFAULT_PREFS,
-    currentSection: "reader",
-    onPrefs: () => undefined,
-    onOpenSettings: () => undefined,
-    onExportPrefs: () => undefined,
-    onNavigate: () => undefined,
-    ...overrides,
-  };
-}
-
 test("slash headlines are only built for a headline-like query", () => {
   const reader = {
     topic: "all",
@@ -111,45 +98,6 @@ test("slash headlines are only built for a headline-like query", () => {
   } as never;
   assert.deepEqual(buildArticleSlashItems(reader, "a"), []);
   assert.equal(buildArticleSlashItems(reader, "dur").length, 1);
-});
-
-test("Slash Menu traps focus, leaves button Enter alone, and restores its opener", async (context) => {
-  const navigate = context.mock.fn();
-  function Harness() {
-    const [open, setOpen] = useState(false);
-    return <div>
-      <button type="button" onClick={() => setOpen(true)}>Open commands</button>
-      <SlashMenu open={open} onClose={() => setOpen(false)} context={slashContext({ onNavigate: navigate })} />
-    </div>;
-  }
-
-  render(<Harness />);
-  const opener = screen.getByRole("button", { name: "Open commands" });
-  opener.focus();
-  fireEvent.click(opener);
-  const dialog = await screen.findByRole("dialog", { name: "Slash menu" });
-  await waitFor(() => assert.equal(document.activeElement, screen.getByRole("combobox")));
-  assert.equal(opener.inert, true);
-
-  const close = screen.getByRole("button", { name: "Close commands" });
-  close.focus();
-  fireEvent.keyDown(close, { key: "Enter" });
-  assert.equal(navigate.mock.callCount(), 0);
-  assert.equal(dialog.contains(document.activeElement), true);
-
-  fireEvent.keyDown(close, { key: "Escape" });
-  await waitFor(() => assert.equal(screen.queryByRole("dialog"), null));
-  assert.equal(document.activeElement, opener);
-  assert.equal(Boolean(opener.inert), false);
-  assert.equal(document.body.style.overflow, "");
-});
-
-test("Slash Menu surfaces command failures without closing", async () => {
-  render(<SlashMenu open onClose={() => undefined} context={slashContext({ onExportPrefs: () => { throw new Error("blocked"); } })} />);
-  const option = await screen.findByRole("option", { name: /Export preferences JSON/ });
-  fireEvent.click(option);
-  assert.match((await screen.findByRole("alert")).textContent ?? "", /failed/i);
-  assert.ok(screen.getByRole("dialog"));
 });
 
 test("mobile Settings behaves as a modal sheet", async () => {
@@ -450,12 +398,41 @@ test("the source-preview card degrades to a clear unavailable message when the e
   assert.equal(screen.queryByTitle("Preview of A durable link"), null);
 });
 
+test("ArticlePreview uses card fallback returned inline by /reader without a second /card fetch", async () => {
+  const calls: string[] = [];
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    calls.push(url);
+    if (url.startsWith("/api/article-preview/reader")) {
+      return new Response(JSON.stringify({
+        ok: true,
+        kind: "card",
+        card: {
+          title: "Single-trip card fallback",
+          description: "Returned directly from reader endpoint.",
+          siteName: "Example News",
+          domain: "example.com",
+          imageUrl: null,
+          faviconUrl: null,
+          index: { publisherTags: [], topics: [], keywords: [] },
+        },
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    return new Response(null, { status: 500 });
+  };
+  render(<ArticlePreview article={article} sourceName="Example" compatibility="blocked" onClose={() => undefined} onOpenOriginal={() => undefined} onPreferExternal={() => undefined} />);
+  await waitFor(() => assert.ok(screen.getByText("Single-trip card fallback")));
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /^\/api\/article-preview\/reader\?/);
+});
+
 test("Destinations panel surfaces a Notion auth_error as a distinct Reconnect action", async () => {
   stubDestinations(
     [{ id: "d1", kind: "notion", displayName: "Notion — Smoke", status: "auth_error", config: { databaseId: "db1", workspaceName: "Smoke" }, createdAt: "2026-09-05T00:00:00.000Z" }],
     { notion: [{ destinationId: "d1", itemId: "item-7", externalRef: null, lastDeliveredRevision: 0, status: "failed_auth", lastAttemptedAt: "2026-09-05T00:01:00.000Z", lastError: "token expired", lastHttpStatus: 401 }] },
   );
   render(<DestinationsPanel />);
+  fireEvent.click(screen.getByText("Sync destinations"));
 
   const reconnect = await screen.findByRole("link", { name: "Reconnect Notion ↗" });
   assert.equal(reconnect.getAttribute("href"), "/api/archive/destinations/notion/oauth/start");
@@ -471,10 +448,27 @@ test("Destinations panel shows an active Notion destination without a Reconnect 
     { id: "d2", kind: "notion", displayName: "Notion — Smoke", status: "active", config: { databaseId: "db1", workspaceName: "Smoke" }, createdAt: "2026-09-05T00:00:00.000Z" },
   ]);
   render(<DestinationsPanel />);
+  fireEvent.click(screen.getByText("Sync destinations"));
 
   assert.ok(await screen.findByText("Connected"));
   assert.equal(screen.queryByRole("link", { name: "Reconnect Notion ↗" }), null);
   assert.ok(screen.getByRole("button", { name: "Sync now" }));
+});
+
+test("Destinations panel makes 0 requests when collapsed or signed out", async () => {
+  const fetchCalls = [];
+  globalThis.fetch = async (url) => {
+    fetchCalls.push(String(url));
+    return new Response(JSON.stringify({ destinations: [] }), { status: 200 });
+  };
+  const { rerender } = render(<DestinationsPanel signedIn={true} />);
+  await Promise.resolve();
+  assert.equal(fetchCalls.length, 0, "0 requests while collapsed");
+
+  rerender(<DestinationsPanel signedIn={false} />);
+  fireEvent.click(screen.getByText("Sync destinations"));
+  await Promise.resolve();
+  assert.equal(fetchCalls.length, 0, "0 requests when signed out even if expanded");
 });
 
 test("Sources category hub reports category selection and exposes its selected state", () => {
@@ -808,7 +802,7 @@ test("Archive list virtualizes 5,000 items and defers collection options until O
   const offset = Object.getOwnPropertyDescriptor(window.HTMLElement.prototype, "offsetHeight")!;
   Object.defineProperty(window.HTMLElement.prototype, "offsetHeight", { configurable: true, get(this: HTMLElement) { return this.classList.contains("archive-item") ? 230 : 0; } });
   try {
-  render(<ArchiveList data={{ version: 1, items: visible, collections, socialPosts: [] }} query="" setQuery={() => undefined} filter="all" setFilter={() => undefined} sort="newest" setSort={() => undefined} counts={{ all: 5000, unread: 5000, starred: 0, annotated: 0 }} visible={visible} patchItem={() => undefined} recoveryBusy={false} captureContent={async () => undefined} onNotice={() => undefined} shareNotice="" showPostPanels={false} postsByItem={new Map()} />);
+  render(<ArchiveList data={{ version: 1, items: visible, collections, socialPosts: [] }} query="" setQuery={() => undefined} filter="all" setFilter={() => undefined} sort="newest" setSort={() => undefined} counts={{ all: 5000, unread: 5000, starred: 0, annotated: 0 }} visible={visible} patchItem={() => undefined} recoveryBusy={false} captureContent={async () => undefined} onNotice={() => undefined} shareNotice="" />);
 
   const mounted = screen.getAllByRole("listitem");
   assert.ok(mounted.length > 0 && mounted.length < 50, `expected a windowed subset, mounted ${mounted.length}`);
@@ -996,7 +990,7 @@ test("FollowButton follow shows Undo, and Undo calls unfollow", async () => {
   const calls: { url: string; method: string; body: unknown }[] = [];
   stubCollectionsFetch((url, method, body) => {
     calls.push({ url, method, body });
-    if (url.endsWith("/api/collections/followed")) {
+    if (url.includes("/api/collections/followed")) {
       return new Response(JSON.stringify({ publications: [] }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
@@ -1034,7 +1028,7 @@ test("FollowButton unfollow from the done state is one click and shows no Undo",
   stubCollectionsFetch((url, method) => {
     calls.push(`${method} ${url}`);
     if (method === "POST" && url.endsWith("/api/collections/unfollow")) following = false;
-    if (url.endsWith("/api/collections/followed")) {
+    if (url.includes("/api/collections/followed")) {
       return new Response(JSON.stringify({ publications: following ? [{ id: "pub-1" }] : [] }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
@@ -1065,7 +1059,7 @@ test("FollowButton hides Undo when the 8 second timer fires and keeps the confir
 
   try {
     stubCollectionsFetch((url) => {
-      if (url.endsWith("/api/collections/followed")) {
+      if (url.includes("/api/collections/followed")) {
         return new Response(JSON.stringify({ publications: [] }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
@@ -1105,7 +1099,7 @@ test("FollowButton clears the undo timer on unmount", async () => {
 
   try {
     stubCollectionsFetch((url) => {
-      if (url.endsWith("/api/collections/followed")) {
+      if (url.includes("/api/collections/followed")) {
         return new Response(JSON.stringify({ publications: [] }), {
           status: 200,
           headers: { "Content-Type": "application/json" },

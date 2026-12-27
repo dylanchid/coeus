@@ -49,7 +49,7 @@ export function WelcomeForm({ next: rawNext, modal = false }: { next?: string; m
 
       if (response.ok && body?.profile) {
         applyProfile(body.profile);
-        router.replace(next);
+        if (!modal) router.replace(next);
         return;
       }
       if ((response.status === 409 || response.status === 429) && body?.field === "handle") {

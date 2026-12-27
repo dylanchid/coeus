@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { allSources, orderByIds } from "@/lib/feeds/sources";
 import { mergeWithDefaults } from "@/lib/prefs";
 import type { UserPrefs } from "@/lib/types";
@@ -10,8 +10,10 @@ const HOURS = [1, 3, 6, 12, 24, 48, 72] as const;
 
 export function AdvancedPanel({ prefs, onChange }: { prefs: UserPrefs; onChange: SettingsChange }) {
   const [importStatus, setImportStatus] = useState<string | null>(null);
-  const enabledSources = allSources(prefs.customSources).filter((source) => prefs.sourceOrder.includes(source.id));
-  const orderedSources = orderByIds(enabledSources, prefs.sourceOrder);
+  const orderedSources = useMemo(() => {
+    const enabledSources = allSources(prefs.customSources).filter((source) => prefs.sourceOrder.includes(source.id));
+    return orderByIds(enabledSources, prefs.sourceOrder);
+  }, [prefs.customSources, prefs.sourceOrder]);
 
   const exportPrefs = () => {
     const blob = new Blob([JSON.stringify(prefs, null, 2)], { type: "application/json" });

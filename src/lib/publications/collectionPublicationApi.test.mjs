@@ -412,6 +412,24 @@ test("handleListFollowed keeps unlisted and omits followers-tier unless the view
   );
 });
 
+test("handleListFollowed ?summary=1 uses listFollowedSummaries when available", async () => {
+  const store = new MemoryPublicationStore();
+  let listFollowedCalled = false;
+  store.listFollowed = async () => { listFollowedCalled = true; return []; };
+  store.listFollowedSummaries = async (followerId) => {
+    assert.equal(followerId, "follower-1");
+    return [{ id: "pub-1", slug: "s", name: "N", description: "", curatorNote: "", attribution: "", publishedAt: "", updatedAt: "", itemCount: 3 }];
+  };
+  const response = await handleListFollowed(
+    dependencies(store, "follower-1"),
+    new Request("http://localhost/api/collections/followed?summary=1"),
+  );
+  assert.equal(response.status, 200);
+  assert.equal(listFollowedCalled, false);
+  const body = await response.json();
+  assert.equal(body.publications[0].itemCount, 3);
+});
+
 test("handleListFollowed returns 503 when the store fails", async () => {
   const store = new MemoryPublicationStore();
   const original = store.listFollowed.bind(store);

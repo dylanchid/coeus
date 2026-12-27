@@ -112,6 +112,20 @@ test("archive GET requires authentication and initializes an archive", async () 
   assert.deepEqual(await response.json(), { archiveId: "archive-1", snapshot: store.snapshot });
 });
 
+test("archive GET returns 304 without fetching snapshot when If-None-Match matches", async () => {
+  const store = new MemoryArchiveStore();
+  let getOrCreateCalled = false;
+  store.getCurrentRevision = async () => 0;
+  store.getOrCreate = async () => { getOrCreateCalled = true; throw new Error("should not fetch snapshot"); };
+  const response = await handleArchiveGet(
+    dependencies(store),
+    new Request("http://localhost/api/archive", { headers: { "if-none-match": '"revision-0"' } }),
+  );
+  assert.equal(response.status, 304);
+  assert.equal(getOrCreateCalled, false);
+  assert.equal(response.headers.get("etag"), '"revision-0"');
+});
+
 test("archive sync validates JSON before calling storage", async () => {
   const store = new MemoryArchiveStore();
   const response = await handleArchiveSync(syncRequest({ surprise: true }), dependencies(store));

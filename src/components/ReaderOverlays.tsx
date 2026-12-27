@@ -1,7 +1,16 @@
+import dynamic from "next/dynamic";
 import type { UserPrefs } from "@/lib/types";
 import type { useReaderStoryActions } from "@/hooks/useReaderStoryActions";
-import { ShareSheet } from "./ShareSheet";
-import { ArticlePreview, ArticlePreviewChoice } from "./ArticlePreview";
+import { ArticlePreviewChoice } from "./ArticlePreview";
+
+const ShareSheet = dynamic(
+  () => import("./ShareSheet").then((mod) => mod.ShareSheet),
+  { ssr: false }
+);
+const ArticlePreview = dynamic(
+  () => import("./ArticlePreview").then((mod) => mod.ArticlePreview),
+  { ssr: false }
+);
 
 export function ReaderOverlays({ prefs, actions }: {
   prefs: UserPrefs;

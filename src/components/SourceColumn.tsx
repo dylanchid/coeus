@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { memo, useMemo, useState } from "react";
-import { parseCollectionSourceId } from "@/lib/feeds/collectionSource";
+import { isCollectionSourceId, parseCollectionSourceId } from "@/lib/feeds/collectionSource";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { formatEngagement } from "@/lib/conversations/engagement";
+import { compileHighlightRegex, splitHighlightParts } from "@/lib/feeds/search";
 import type { Article, SourceFeed } from "@/lib/types";
 import { ExternalLinkHint } from "./ExternalLinkHint";
 
@@ -17,7 +18,11 @@ type Props = {
   showAges: boolean;
   showEngagement: boolean;
   onRetry?: (sourceId: string) => Promise<void> | void;
+  collapsed?: boolean;
+  onToggleCollapse?: (sourceId: string) => void;
   savedArticleIds: Set<string>;
+  seenArticleIds?: Set<string>;
+  onToggleSeen?: (articleId: string) => void;
   onSave: (article: Article, sourceName: string, topic: string) => void;
   onShare: (article: Article, sourceName: string, topic: string) => void;
   onOpen: (article: Article, sourceName: string, sourceHomeUrl: string | undefined, sourceTopic: string) => void;
@@ -47,23 +52,13 @@ function EngagementChip({
   return <span className="engagement">{label}</span>;
 }
 
-function highlight(text: string, query: string) {
-  const q = query.trim();
-  if (!q) return text;
-  const tokens = q
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (!tokens.length) return text;
-  const re = new RegExp(`(${tokens.join("|")})`, "gi");
-  const parts = text.split(re);
-  const tokenSet = new Set(tokens.map((t) => t.toLowerCase()));
-  return parts.map((part, i) =>
-    tokenSet.has(part.toLowerCase()) ? (
-      <mark key={i}>{part}</mark>
+function highlightWithRegex(text: string, re: RegExp | null) {
+  if (!re) return text;
+  return splitHighlightParts(text, re).map((part, index) =>
+    part.match ? (
+      <mark key={index}>{part.text}</mark>
     ) : (
-      <span key={i}>{part}</span>
+      <span key={index}>{part.text}</span>
     )
   );
 }
@@ -76,7 +71,11 @@ function SourceColumnInner({
   showAges,
   showEngagement,
   onRetry,
+  collapsed = false,
+  onToggleCollapse,
   savedArticleIds,
+  seenArticleIds,
+  onToggleSeen,
   onSave,
   onShare,
   onOpen,
@@ -101,8 +100,12 @@ function SourceColumnInner({
     [transform, transition, isDragging]
   );
 
-  const q = highlightQuery.trim();
-  const collectionSlug = source.kind === "collection" ? parseCollectionSourceId(source.id) : null;
+  const highlightRe = useMemo(() => {
+    const terms = highlightQuery.trim().split(/\s+/).filter(Boolean);
+    return compileHighlightRegex(terms);
+  }, [highlightQuery]);
+  const isCollectionColumn = source.kind === "collection" || isCollectionSourceId(source.id);
+  const collectionSlug = isCollectionColumn ? parseCollectionSourceId(source.id) : null;
 
   const handleRetry = async () => {
     if (!onRetry || retrying) return;
@@ -121,7 +124,7 @@ function SourceColumnInner({
     <section
       ref={setNodeRef}
       style={style}
-      className={`source-col${isDragging ? " dragging" : ""}`}
+      className={`source-col${isDragging ? " dragging" : ""}${collapsed ? " is-collapsed" : ""}`}
       data-source={source.id}
     >
       <header className="source-head">
@@ -135,7 +138,7 @@ function SourceColumnInner({
         >
           ⋮⋮
         </button>
-        {source.kind === "collection" ? (
+        {isCollectionColumn ? (
           <p className="source-collection-kicker" aria-hidden="true">[COLLECTION]</p>
         ) : null}
         <h3>
@@ -149,8 +152,24 @@ function SourceColumnInner({
             source.name
           )}
         </h3>
+        {collapsed ? (
+          <span className="source-collapsed-count">{source.articles.length}</span>
+        ) : null}
+        {onToggleCollapse ? (
+          <button
+            type="button"
+            className="source-collapse"
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? `Expand ${source.name}` : `Collapse ${source.name}`}
+            title={collapsed ? "Expand column" : "Collapse column"}
+            onClick={() => onToggleCollapse(source.id)}
+          >
+            {collapsed ? "+" : "−"}
+          </button>
+        ) : null}
       </header>
 
+      {collapsed ? null : <>
       {source.error ? (
         <p className="source-error">
           Couldn’t load feed: {source.error}
@@ -181,14 +200,16 @@ function SourceColumnInner({
       ) : null}
 
       <ul>
-        {source.articles.map((a) => (
-          <li key={a.id}>
+        {source.articles.map((a) => {
+          const isSeen = seenArticleIds?.has(a.id) ?? false;
+          return (
+          <li key={a.id} className={isSeen ? "is-seen" : undefined}>
             <a className="story-link" href={a.url} target="_blank" rel="noreferrer" onClick={(event) => {
               if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
               event.preventDefault();
               onOpen(a, source.name, source.homeUrl, source.topic);
             }}>
-              {q ? highlight(a.title, q) : a.title}<ExternalLinkHint />
+              {highlightRe ? highlightWithRegex(a.title, highlightRe) : a.title}<ExternalLinkHint />
             </a>
             <div className="story-row-meta">
               {showAges && a.ageLabel ? (
@@ -201,6 +222,16 @@ function SourceColumnInner({
                 <EngagementChip engagement={a.engagement} />
               ) : null}
               <span className="story-actions">
+                {onToggleSeen ? (
+                  <button
+                    type="button"
+                    className="story-save story-seen-btn"
+                    aria-pressed={isSeen}
+                    onClick={() => onToggleSeen(a.id)}
+                  >
+                    {isSeen ? "unread" : "read"}
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className="story-save"
@@ -215,14 +246,49 @@ function SourceColumnInner({
             </div>
             {showSummaries && a.summary ? (
               <p className="summary">
-                {q ? highlight(a.summary, q) : a.summary}
+                {highlightRe ? highlightWithRegex(a.summary, highlightRe) : a.summary}
               </p>
             ) : null}
           </li>
-        ))}
+          );
+        })}
       </ul>
+      </>}
     </section>
   );
 }
 
-export const SourceColumn = memo(SourceColumnInner);
+function setsEqualForSource(
+  source: SourceFeed,
+  prevSet: Set<string> | undefined,
+  nextSet: Set<string> | undefined
+): boolean {
+  if (prevSet === nextSet) return true;
+  if (!prevSet || !nextSet) return false;
+  for (const article of source.articles) {
+    if (prevSet.has(article.id) !== nextSet.has(article.id)) return false;
+  }
+  return true;
+}
+
+function sourceColumnPropsEqual(prev: Props, next: Props): boolean {
+  return (
+    prev.source === next.source &&
+    prev.highlightQuery === next.highlightQuery &&
+    prev.showSummaries === next.showSummaries &&
+    prev.showAuthors === next.showAuthors &&
+    prev.showAges === next.showAges &&
+    prev.showEngagement === next.showEngagement &&
+    prev.onRetry === next.onRetry &&
+    prev.collapsed === next.collapsed &&
+    prev.onToggleCollapse === next.onToggleCollapse &&
+    prev.onToggleSeen === next.onToggleSeen &&
+    prev.onSave === next.onSave &&
+    prev.onShare === next.onShare &&
+    prev.onOpen === next.onOpen &&
+    setsEqualForSource(next.source, prev.savedArticleIds, next.savedArticleIds) &&
+    setsEqualForSource(next.source, prev.seenArticleIds, next.seenArticleIds)
+  );
+}
+
+export const SourceColumn = memo(SourceColumnInner, sourceColumnPropsEqual);

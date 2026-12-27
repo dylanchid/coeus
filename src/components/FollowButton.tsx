@@ -7,7 +7,8 @@ import {
   removeFollowedCollectionFromPrefs,
 } from "@/lib/feeds/collectionSource";
 import { useAuth } from "./AuthProvider";
-import { usePreferences } from "./AppProviders";
+import { usePreferencesActions, usePreferencesData } from "./AppProviders";
+import { useFollowedCollections } from "./FollowedCollectionsSync";
 
 const UNDO_MS = 8_000;
 const FOLLOWED_CONFIRMATION = "New entries will appear in your Reader.";
@@ -29,7 +30,9 @@ export function FollowButton({
   curatorHandle?: string;
 }) {
   const { status } = useAuth();
-  const { prefs, updatePrefs } = usePreferences();
+  const { prefs } = usePreferencesData();
+  const { updatePrefs } = usePreferencesActions();
+  const sharedFollowed = useFollowedCollections();
   const authLoading = status === "loading";
   const signedIn = status === "ready" || status === "needs-profile";
   const [following, setFollowing] = useState<boolean | null>(null);
@@ -72,13 +75,23 @@ export function FollowButton({
     };
 
     if (!signedIn) {
-      if (prefs) applyLocal();
+      if (prefs) void Promise.resolve().then(applyLocal);
+      return () => { cancelled = true; };
+    }
+
+    if (sharedFollowed) {
+      if (sharedFollowed.loaded) {
+        const apiFollowing = sharedFollowed.publications.some((entry) => entry.id === publicationId);
+        void Promise.resolve().then(() => {
+          if (!cancelled) setFollowing(apiFollowing || fromPrefs);
+        });
+      }
       return () => { cancelled = true; };
     }
 
     void (async () => {
       try {
-        const response = await fetch("/api/collections/followed", { credentials: "same-origin", cache: "no-store" });
+        const response = await fetch("/api/collections/followed?summary=1", { credentials: "same-origin", cache: "no-store" });
         if (!response.ok) {
           if (!cancelled) setFollowing(fromPrefs);
           return;
@@ -93,12 +106,17 @@ export function FollowButton({
 
     return () => {
       cancelled = true;
+    };
+  }, [publicationId, slug, signedIn, authLoading, prefs, sharedFollowed]);
+
+  useEffect(() => {
+    return () => {
       if (undoTimer.current !== null) {
         clearTimeout(undoTimer.current);
         undoTimer.current = null;
       }
     };
-  }, [publicationId, slug, signedIn, authLoading, prefs]);
+  }, []);
 
   const post = (path: "/api/collections/follow" | "/api/collections/unfollow") => fetch(path, {
     method: "POST",
@@ -108,13 +126,11 @@ export function FollowButton({
   });
 
   const addToReader = () => {
-    if (!prefs) return;
-    updatePrefs(addFollowedCollectionToPrefs(prefs, { slug, name, curatorHandle }));
+    updatePrefs((current) => addFollowedCollectionToPrefs(current, { slug, name, curatorHandle }));
   };
 
   const removeFromReader = () => {
-    if (!prefs) return;
-    updatePrefs(removeFollowedCollectionFromPrefs(prefs, slug));
+    updatePrefs((current) => removeFollowedCollectionFromPrefs(current, slug));
   };
 
   const confirmation = (extra?: ReactNode) => (
@@ -149,6 +165,7 @@ export function FollowButton({
             return;
           }
           if (!response.ok) throw new Error("Request failed");
+          sharedFollowed?.addFollowed({ id: publicationId, slug, name });
         }
         addToReader();
         setFollowing(true);
@@ -160,6 +177,7 @@ export function FollowButton({
       if (signedIn) {
         const response = await post("/api/collections/unfollow");
         if (!response.ok && response.status !== 401) throw new Error("Request failed");
+        sharedFollowed?.removeFollowed(publicationId);
       }
       removeFromReader();
       setFollowing(false);
@@ -178,6 +196,7 @@ export function FollowButton({
       if (signedIn) {
         const response = await post("/api/collections/unfollow");
         if (!response.ok && response.status !== 401) throw new Error("Request failed");
+        sharedFollowed?.removeFollowed(publicationId);
       }
       removeFromReader();
       setFollowing(false);

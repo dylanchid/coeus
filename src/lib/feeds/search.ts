@@ -40,6 +40,22 @@ export function filterSources(
   return out;
 }
 
+export function compileHighlightRegex(terms: readonly string[]): RegExp | null {
+  const tokens = [...new Set(terms.map((term) => term.trim()).filter(Boolean))]
+    .sort((a, b) => b.length - a.length)
+    .map((token) => token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (!tokens.length) return null;
+  return new RegExp(`(${tokens.join("|")})`, "gi");
+}
+
+export function splitHighlightParts(
+  text: string,
+  re: RegExp | null
+): Array<{ text: string; match: boolean }> {
+  if (!re) return [{ text, match: false }];
+  return text.split(re).map((part, index) => ({ text: part, match: index % 2 === 1 }));
+}
+
 export function countMatches(sources: SourceFeed[], query: string): number {
   const q = normalizeQuery(query);
   if (!q) {

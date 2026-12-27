@@ -23,9 +23,14 @@ function firstVisitPrefs(): UserPrefs {
     font: "mono",
     palette: "ink",
     density: "comfortable",
+    measure: "standard",
+    lineHeight: "normal",
     keywordRules: [],
     sourceWeights: {},
     sourceRatings: {},
+    hideSeen: false,
+    collapsedSources: [],
+    keywordWatches: [],
   };
 }
 

@@ -71,19 +71,24 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function containsTerm(text: string, term: string): boolean {
-  const escaped = escapeRegExp(term.trim());
-  if (!escaped) return false;
-  const boundary = /^[\p{L}\p{N}_]+$/u.test(term)
-    ? `\\b${escaped}\\b`
+function compileTermRegex(term: string): RegExp | null {
+  const trimmed = term.trim();
+  const escaped = escapeRegExp(trimmed);
+  if (!escaped) return null;
+  const boundary = /^[\p{L}\p{N}_]+$/u.test(trimmed)
+    ? `(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`
     : escaped;
-  return new RegExp(boundary, "iu").test(text);
+  return new RegExp(boundary, "iu");
+}
+
+function nonNegativeFinite(value: number | null | undefined): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0;
 }
 
 function engagementSignal(story: RankedStory): number {
   const engagement = story.article.engagement;
   if (!engagement) return 0;
-  return Math.log1p(engagement.points ?? 0) + 1.25 * Math.log1p(engagement.comments ?? 0);
+  return Math.log1p(nonNegativeFinite(engagement.points)) + 1.25 * Math.log1p(nonNegativeFinite(engagement.comments));
 }
 
 function recencyPoints(publishedAt: string | null, now: number): number {
@@ -114,9 +119,23 @@ function flatten(sources: SourceFeed[]): RankedStory[] {
   );
 }
 
+interface CompiledRule {
+  rule: KeywordRule;
+  regex: RegExp;
+}
+
+function compileRules(rules: KeywordRule[]): CompiledRule[] {
+  const compiled: CompiledRule[] = [];
+  for (const rule of rules) {
+    const regex = compileTermRegex(rule.term);
+    if (regex) compiled.push({ rule, regex });
+  }
+  return compiled;
+}
+
 function baseScore(
   story: RankedStory,
-  rules: KeywordRule[],
+  compiledRules: readonly CompiledRule[],
   sourceWeights: Record<string, number>,
   sourceEngagementMax: Map<string, number>,
   now: number
@@ -125,10 +144,10 @@ function baseScore(
   const matchedTerms: string[] = [];
   let keywordPoints = 0;
 
-  for (const rule of rules) {
+  for (const { rule, regex } of compiledRules) {
     if (rule.sourceId && rule.sourceId !== story.sourceId) continue;
-    const titleMatch = containsTerm(story.article.title, rule.term);
-    const summaryMatch = containsTerm(story.article.summary, rule.term);
+    const titleMatch = regex.test(story.article.title);
+    const summaryMatch = regex.test(story.article.summary);
     if (!titleMatch && !summaryMatch) continue;
     const points = Math.round(rule.weight * (titleMatch ? 4 : 2));
     keywordPoints += points;
@@ -161,20 +180,7 @@ function baseScore(
   };
 }
 
-function diversityPenalty(candidate: RankedStory, chosen: RankedStory[]): number {
-  if (!chosen.length) return 0;
-  const last = chosen.at(-1)!;
-  let penalty = 0;
-  if (last.sourceId === candidate.sourceId) penalty -= 5;
-  else if (last.sourceTopic === candidate.sourceTopic) penalty -= 2;
-  const recentSameSource = chosen
-    .slice(-5)
-    .filter((story) => story.sourceId === candidate.sourceId).length;
-  penalty -= Math.min(6, recentSameSource * 2);
-  return penalty;
-}
-
-/** Rank with transparent components, then greedily diversify nearby results. */
+/** Rank with transparent components, then greedily diversify nearby results in O(N * S). */
 export function rankStories(
   sources: SourceFeed[],
   rules: KeywordRule[],
@@ -182,6 +188,8 @@ export function rankStories(
   now = Date.now()
 ): RankedStory[] {
   const stories = flatten(sources);
+  if (!stories.length) return [];
+
   const sourceEngagementMax = new Map<string, number>();
   for (const story of stories) {
     sourceEngagementMax.set(
@@ -190,26 +198,65 @@ export function rankStories(
     );
   }
 
-  const remaining = stories.map((story) =>
-    baseScore(story, rules, sourceWeights, sourceEngagementMax, now)
-  );
+  const compiledRules = compileRules(rules);
+  type IndexedStory = { story: RankedStory; order: number };
+  const buckets = new Map<string, IndexedStory[]>();
+  for (let order = 0; order < stories.length; order += 1) {
+    const scored = baseScore(stories[order]!, compiledRules, sourceWeights, sourceEngagementMax, now);
+    let bucket = buckets.get(scored.sourceId);
+    if (!bucket) {
+      bucket = [];
+      buckets.set(scored.sourceId, bucket);
+    }
+    bucket.push({ story: scored, order });
+  }
+
+  const activeBuckets: { items: IndexedStory[]; head: number }[] = [];
+  for (const items of buckets.values()) {
+    items.sort((a, b) => (b.story.score - a.story.score) || (a.order - b.order));
+    activeBuckets.push({ items, head: 0 });
+  }
+
   const chosen: RankedStory[] = [];
-  while (remaining.length) {
-    let bestIndex = 0;
+  const recentWindow: string[] = [];
+  const recentCounts = new Map<string, number>();
+  let lastSourceId: string | null = null;
+  let lastTopic: string | null = null;
+
+  while (chosen.length < stories.length) {
+    let bestBucketIndex = 0;
     let bestScore = Number.NEGATIVE_INFINITY;
+    let bestOrder = Number.POSITIVE_INFINITY;
     let bestPenalty = 0;
-    for (let index = 0; index < remaining.length; index += 1) {
-      const candidate = remaining[index]!;
-      const penalty = diversityPenalty(candidate, chosen);
+
+    for (let i = 0; i < activeBuckets.length; i += 1) {
+      const bucket = activeBuckets[i]!;
+      const entry = bucket.items[bucket.head]!;
+      const candidate = entry.story;
+      let penalty = 0;
+      if (lastSourceId !== null) {
+        if (lastSourceId === candidate.sourceId) penalty -= 5;
+        else if (lastTopic === candidate.sourceTopic) penalty -= 2;
+        penalty -= Math.min(6, (recentCounts.get(candidate.sourceId) ?? 0) * 2);
+      }
       const adjusted = candidate.score + penalty;
-      if (adjusted > bestScore) {
-        bestIndex = index;
+      if (adjusted > bestScore || (adjusted === bestScore && entry.order < bestOrder)) {
+        bestBucketIndex = i;
         bestScore = adjusted;
+        bestOrder = entry.order;
         bestPenalty = penalty;
       }
     }
-    const [picked] = remaining.splice(bestIndex, 1);
-    if (!picked) break;
+
+    const pickedBucket = activeBuckets[bestBucketIndex]!;
+    const picked = pickedBucket.items[pickedBucket.head]!.story;
+    pickedBucket.head += 1;
+    if (pickedBucket.head >= pickedBucket.items.length) {
+      const lastIdx = activeBuckets.length - 1;
+      if (bestBucketIndex !== lastIdx) activeBuckets[bestBucketIndex] = activeBuckets[lastIdx]!;
+      activeBuckets.pop();
+    }
+
     chosen.push({
       ...picked,
       score: bestScore,
@@ -217,6 +264,17 @@ export function rankStories(
         ? [...picked.reasons, { label: "diversity", points: bestPenalty }]
         : picked.reasons,
     });
+
+    lastSourceId = picked.sourceId;
+    lastTopic = picked.sourceTopic;
+    recentWindow.push(picked.sourceId);
+    recentCounts.set(picked.sourceId, (recentCounts.get(picked.sourceId) ?? 0) + 1);
+    if (recentWindow.length > 5) {
+      const evicted = recentWindow.shift()!;
+      const count = (recentCounts.get(evicted) ?? 1) - 1;
+      if (count <= 0) recentCounts.delete(evicted);
+      else recentCounts.set(evicted, count);
+    }
   }
   return chosen;
 }

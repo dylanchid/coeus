@@ -6,7 +6,9 @@ import {
   extractEngagementFromRssItem,
 } from "../conversations/engagement.server";
 import {
+  collectionFeedUrls,
   collectionSourceColumnName,
+  collectionSourceId,
   isCollectionSourceId,
   parseCollectionSourceId,
 } from "./collectionSource.ts";
@@ -24,6 +26,25 @@ import {
   vetCachedSummary,
 } from "./summary";
 import { BoundedCache, feedCacheKey } from "./feedCache";
+import { SupabaseFeedCacheStore, type SharedFeedCacheStore } from "./feedCacheStore.server";
+
+let sharedCacheStore: SharedFeedCacheStore | null | undefined;
+
+function getSharedFeedCacheStore(): SharedFeedCacheStore | null {
+  if (sharedCacheStore !== undefined) return sharedCacheStore;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) {
+    sharedCacheStore = null;
+    return null;
+  }
+  try {
+    sharedCacheStore = new SupabaseFeedCacheStore(createAdminSupabaseClient());
+  } catch {
+    sharedCacheStore = null;
+  }
+  return sharedCacheStore;
+}
 
 const parser = new Parser({
   timeout: 6_000,
@@ -40,6 +61,10 @@ const parser = new Parser({
 const CACHE_MAX_ITEMS = 50;
 /** Fresh cache: serve without network. */
 const CACHE_FRESH_MS = 3 * 60 * 1000;
+/** Short fresh window for collection:* feeds so updates appear quickly while collapsing bursts. */
+const COLLECTION_CACHE_FRESH_MS = 60 * 1000;
+/** Short negative-cache window for transient empty feed errors. */
+const CACHE_ERROR_FRESH_MS = 30 * 1000;
 /** Stale-but-usable: serve immediately, revalidate in background. */
 const CACHE_STALE_MS = 20 * 60 * 1000;
 /** Bound process memory even if clients submit endlessly distinct custom URLs. */
@@ -87,6 +112,7 @@ type CacheEntry = {
   homeUrl?: string;
   curatorHandle?: string;
   collectionKind?: "collection";
+  collectionUpdatedAt?: number;
 };
 
 export type CollectionFeedReader = {
@@ -95,6 +121,7 @@ export type CollectionFeedReader = {
 };
 
 let collectionFeedReader: CollectionFeedReader | null = null;
+let cachedDefaultCollectionReader: CollectionFeedReader | null = null;
 
 export function setCollectionFeedReader(reader: CollectionFeedReader | null): void {
   collectionFeedReader = reader;
@@ -111,7 +138,9 @@ function defaultCollectionFeedReader(): CollectionFeedReader {
 }
 
 function getCollectionFeedReader(): CollectionFeedReader {
-  return collectionFeedReader ?? defaultCollectionFeedReader();
+  if (collectionFeedReader) return collectionFeedReader;
+  cachedDefaultCollectionReader ??= defaultCollectionFeedReader();
+  return cachedDefaultCollectionReader;
 }
 
 function collectionItemSummary(item: CollectionPublicationItem): string {
@@ -149,6 +178,7 @@ async function networkFetchCollection(slug: string, sourceId: string): Promise<C
       publishedAt: publication.updatedAt,
     }));
 
+    const parsedUpdatedAt = Date.parse(publication.updatedAt);
     return {
       fetchedAt: Date.now(),
       articles,
@@ -157,6 +187,7 @@ async function networkFetchCollection(slug: string, sourceId: string): Promise<C
       homeUrl: `/c/${publication.slug}`,
       curatorHandle: curatorHandle ?? undefined,
       collectionKind: "collection",
+      ...(Number.isFinite(parsedUpdatedAt) ? { collectionUpdatedAt: parsedUpdatedAt } : {}),
     };
   } catch {
     return {
@@ -172,6 +203,18 @@ async function networkFetchCollection(slug: string, sourceId: string): Promise<C
 const feedCache = new BoundedCache<string, CacheEntry>(CACHE_MAX_FEEDS);
 /** In-flight de-dupe so concurrent requests share one network fetch. */
 const inflight = new BoundedCache<string, Promise<CacheEntry>>(CACHE_MAX_FEEDS);
+
+const collectionInvalidatedAt = new Map<string, number>();
+
+/** Drop a published collection feed from the L1 cache after publish/unpublish. */
+export function invalidateCollectionFeedCache(slug: string): void {
+  const id = collectionSourceId(slug);
+  const { feedUrl } = collectionFeedUrls(slug);
+  const key = feedCacheKey({ id, feedUrl });
+  feedCache.delete(key);
+  inflight.delete(key);
+  collectionInvalidatedAt.set(slug, Date.now());
+}
 
 function ageLabel(iso: string | null): string {
   if (!iso) return "";
@@ -296,7 +339,69 @@ async function networkFetch(sourceId: string, sourceById: Map<string, SourceDef>
   }
 }
 
-function getOrFetchEntry(sourceId: string, forceRefresh: boolean, sourceById: Map<string, SourceDef>): {
+type BackgroundScheduler = (task: () => Promise<void>) => void;
+
+function persistToSharedCache(
+  cacheKey: string,
+  entry: CacheEntry,
+  scheduleBackground?: BackgroundScheduler,
+): void {
+  if (entry.error && !entry.articles.length) return;
+  const shared = getSharedFeedCacheStore();
+  if (!shared) return;
+  const write = () => shared.write(cacheKey, entry, entry.fetchedAt).catch(() => {});
+  if (scheduleBackground) {
+    scheduleBackground(write);
+  } else {
+    void write();
+  }
+}
+
+async function hydrateL1FromSharedCache(
+  sourceIds: string[],
+  sourceById: Map<string, SourceDef>
+): Promise<void> {
+  const shared = getSharedFeedCacheStore();
+  if (!shared) return;
+
+  const missingKeys: string[] = [];
+  const now = Date.now();
+  for (const id of sourceIds) {
+    if (parseCollectionSourceId(id)) continue;
+    const def = sourceById.get(id);
+    if (!def) continue;
+    const key = feedCacheKey(def);
+    const existing = feedCache.get(key);
+    if (existing && existing.summaryQuality === SUMMARY_QUALITY_VERSION && now - existing.fetchedAt < CACHE_STALE_MS) {
+      continue;
+    }
+    missingKeys.push(key);
+  }
+
+  if (!missingKeys.length) return;
+  const minFetchedAt = now - CACHE_STALE_MS;
+  const rows = await shared.readMany(missingKeys, minFetchedAt).catch(() => new Map<string, unknown>());
+  for (const [key, raw] of rows) {
+    if (!raw || typeof raw !== "object") continue;
+    const entry = raw as Partial<CacheEntry>;
+    if (
+      entry.summaryQuality !== SUMMARY_QUALITY_VERSION ||
+      typeof entry.fetchedAt !== "number" ||
+      now - entry.fetchedAt >= CACHE_STALE_MS ||
+      !Array.isArray(entry.articles)
+    ) {
+      continue;
+    }
+    feedCache.set(key, entry as CacheEntry);
+  }
+}
+
+function getOrFetchEntry(
+  sourceId: string,
+  forceRefresh: boolean,
+  sourceById: Map<string, SourceDef>,
+  scheduleBackground?: BackgroundScheduler,
+): {
   entry: CacheEntry | null;
   promise: Promise<CacheEntry> | null;
   fromCache: boolean;
@@ -314,18 +419,30 @@ function getOrFetchEntry(sourceId: string, forceRefresh: boolean, sourceById: Ma
       revalidating: false,
     };
   }
-  // Read current publication visibility before returning any collection entries.
+  const cacheKey = feedCacheKey(def);
   const collectionSlug = parseCollectionSourceId(sourceId);
   if (collectionSlug) {
-    return {
-      entry: null,
-      promise: networkFetchCollection(collectionSlug, sourceId),
-      fromCache: false,
-      revalidating: false,
-    };
+    const cached = feedCache.get(cacheKey);
+    if (!forceRefresh && cached && now - cached.fetchedAt < COLLECTION_CACHE_FRESH_MS) {
+      return { entry: cached, promise: null, fromCache: true, revalidating: false };
+    }
+    let promise = inflight.get(cacheKey);
+    if (!promise) {
+      const fetchStartedAt = Date.now();
+      promise = networkFetchCollection(collectionSlug, sourceId).then((entry) => {
+        const invalidatedAt = collectionInvalidatedAt.get(collectionSlug) ?? 0;
+        if (invalidatedAt <= fetchStartedAt) {
+          feedCache.set(cacheKey, entry);
+        }
+        return entry;
+      }).finally(() => {
+        inflight.delete(cacheKey);
+      });
+      inflight.set(cacheKey, promise);
+    }
+    return { entry: null, promise, fromCache: false, revalidating: false };
   }
 
-  const cacheKey = feedCacheKey(def);
   const cached = feedCache.get(cacheKey);
   // Invalidate entries built before current summary quality rules
   const cacheUsable =
@@ -333,24 +450,32 @@ function getOrFetchEntry(sourceId: string, forceRefresh: boolean, sourceById: Ma
 
   if (!forceRefresh && cacheUsable && cached) {
     const age = now - cached.fetchedAt;
-    if (age < CACHE_FRESH_MS) {
+    const isEmptyError = Boolean(cached.error && !cached.articles.length);
+    const freshWindow = isEmptyError ? CACHE_ERROR_FRESH_MS : CACHE_FRESH_MS;
+    if (age < freshWindow) {
       return { entry: cached, promise: null, fromCache: true, revalidating: false };
     }
-    if (age < CACHE_STALE_MS) {
+    if (!isEmptyError && age < CACHE_STALE_MS) {
       // Stale-while-revalidate
       let promise = inflight.get(cacheKey) ?? null;
       if (!promise) {
         promise = networkFetch(sourceId, sourceById).then((entry) => {
-          // Keep previous good data if revalidate fails empty with error
+          // Keep previous good data if revalidate fails empty with error, but
+          // allow revalidation again after CACHE_ERROR_FRESH_MS instead of masking forever.
           if (entry.error && cached.articles.length && !entry.articles.length) {
-            const merged = { ...cached, fetchedAt: Date.now() };
+            const backoffFetchedAt = Math.max(
+              cached.fetchedAt,
+              Date.now() - CACHE_FRESH_MS + CACHE_ERROR_FRESH_MS
+            );
+            const merged = { ...cached, fetchedAt: backoffFetchedAt };
             feedCache.set(cacheKey, merged);
-            inflight.delete(cacheKey);
             return merged;
           }
           feedCache.set(cacheKey, entry);
-          inflight.delete(cacheKey);
+          persistToSharedCache(cacheKey, entry, scheduleBackground);
           return entry;
+        }).finally(() => {
+          inflight.delete(cacheKey);
         });
         inflight.set(cacheKey, promise);
       }
@@ -362,8 +487,10 @@ function getOrFetchEntry(sourceId: string, forceRefresh: boolean, sourceById: Ma
   if (!promise) {
     promise = networkFetch(sourceId, sourceById).then((entry) => {
       feedCache.set(cacheKey, entry);
-      inflight.delete(cacheKey);
+      persistToSharedCache(cacheKey, entry, scheduleBackground);
       return entry;
+    }).finally(() => {
+      inflight.delete(cacheKey);
     });
     inflight.set(cacheKey, promise);
   }
@@ -439,13 +566,17 @@ export async function fetchFeeds(options: {
   hours: number;
   forceRefresh?: boolean;
   customSources?: SourceDef[];
+  scheduleBackground?: BackgroundScheduler;
 }): Promise<{
   sources: SourceFeed[];
   updatedAt: string;
   cache: { hits: number; misses: number; revalidating: number };
 }> {
-  const { sourceIds, limit, hours, forceRefresh = false, customSources = [] } = options;
+  const { sourceIds, limit, hours, forceRefresh = false, customSources = [], scheduleBackground } = options;
   const sourceById = sourceByIdMap(customSources);
+  if (!forceRefresh) {
+    await hydrateL1FromSharedCache(sourceIds, sourceById);
+  }
   let hits = 0;
   let misses = 0;
   let revalidating = 0;
@@ -454,11 +585,17 @@ export async function fetchFeeds(options: {
     const { entry, promise, fromCache, revalidating: rev } = getOrFetchEntry(
       id,
       forceRefresh,
-      sourceById
+      sourceById,
+      scheduleBackground,
     );
     if (fromCache && entry) {
       hits++;
-      if (rev) revalidating++;
+      if (rev) {
+        revalidating++;
+        if (promise && scheduleBackground) {
+          scheduleBackground(() => promise.then(() => undefined).catch(() => undefined));
+        }
+      }
       // Fire-and-forget revalidation; don't wait
       return materialize(id, entry, limit, hours, sourceById);
     }
@@ -471,7 +608,9 @@ export async function fetchFeeds(options: {
     0,
     ...sourceIds.map((id) => {
       const def = sourceById.get(id);
-      return def ? feedCache.get(feedCacheKey(def))?.fetchedAt ?? 0 : 0;
+      if (!def) return 0;
+      const cached = feedCache.get(feedCacheKey(def));
+      return Math.max(cached?.fetchedAt ?? 0, cached?.collectionUpdatedAt ?? 0);
     })
   );
 

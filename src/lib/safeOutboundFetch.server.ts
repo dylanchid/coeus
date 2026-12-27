@@ -31,16 +31,35 @@ function ipv4IsUnsafe(address: string): boolean {
 }
 
 function ipv6Groups(address: string): number[] | null {
-  const [left = "", right = ""] = address.toLowerCase().split("::");
-  if (address.split("::").length > 2) return null;
-  const leftParts = left ? left.split(":") : [];
-  const rightParts = right ? right.split(":") : [];
+  const withoutZone = address.split("%")[0] ?? address;
+  const [left = "", right = ""] = withoutZone.toLowerCase().split("::");
+  if (withoutZone.split("::").length > 2) return null;
+  const expandPart = (part: string, isTail: boolean): string[] | null => {
+    if (!part) return [];
+    const segments = part.split(":");
+    const last = segments[segments.length - 1] ?? "";
+    if (isTail && last.includes(".")) {
+      const octets = last.split(".").map(Number);
+      if (octets.length !== 4 || octets.some((v) => !Number.isInteger(v) || v < 0 || v > 255)) return null;
+      const hi = ((octets[0] << 8) | octets[1]).toString(16);
+      const lo = ((octets[2] << 8) | octets[3]).toString(16);
+      return [...segments.slice(0, -1), hi, lo];
+    }
+    return segments;
+  };
+  const leftParts = expandPart(left, !withoutZone.includes("::"));
+  const rightParts = expandPart(right, true);
+  if (!leftParts || !rightParts) return null;
   if (leftParts.length + rightParts.length > 8) return null;
-  const parts = address.includes("::")
+  const parts = withoutZone.includes("::")
     ? [...leftParts, ...Array(8 - leftParts.length - rightParts.length).fill("0"), ...rightParts]
     : leftParts;
   if (parts.length !== 8 || parts.some((part) => !/^[0-9a-f]{1,4}$/.test(part))) return null;
   return parts.map((part) => Number.parseInt(part, 16));
+}
+
+function embeddedIpv4IsUnsafe(hi: number, lo: number): boolean {
+  return ipv4IsUnsafe(`${hi >>> 8}.${hi & 255}.${lo >>> 8}.${lo & 255}`);
 }
 
 function ipv6IsUnsafe(address: string): boolean {
@@ -50,14 +69,25 @@ function ipv6IsUnsafe(address: string): boolean {
   if (groups.every((part) => part === 0) ||
     (groups.slice(0, 7).every((part) => part === 0) && groups[7] === 1) ||
     (first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80 ||
-    (first & 0xff00) === 0xff00 || (first === 0x2001 && second === 0x0db8)) return true;
+    (first & 0xff00) === 0xff00 ||
+    (first === 0x2001 && second === 0x0db8) ||
+    (first === 0x2001 && second === 0x0000) || // Teredo tunnel (2001::/32)
+    (first === 0x0064 && second === 0xff9b && groups[2] === 0x0001)) return true; // Local-use NAT64 (64:ff9b:1::/48)
+
+  // 6to4 (2002::/16) embeds an IPv4 address in groups[1..2].
+  if (first === 0x2002 && embeddedIpv4IsUnsafe(groups[1], groups[2])) return true;
+
+  // NAT64 well-known prefix (64:ff9b::/96) embeds an IPv4 address in groups[6..7].
+  if (first === 0x0064 && second === 0xff9b && groups.slice(2, 6).every((part) => part === 0)) {
+    return embeddedIpv4IsUnsafe(groups[6], groups[7]);
+  }
 
   // IPv4-compatible and IPv4-mapped literals can encode a private IPv4
   // address without containing dotted decimal text (for example ::ffff:7f00:1).
   const compatible = groups.slice(0, 6).every((part) => part === 0);
   const mapped = groups.slice(0, 5).every((part) => part === 0) && groups[5] === 0xffff;
   if (compatible || mapped) {
-    return ipv4IsUnsafe(`${groups[6] >>> 8}.${groups[6] & 255}.${groups[7] >>> 8}.${groups[7] & 255}`);
+    return embeddedIpv4IsUnsafe(groups[6], groups[7]);
   }
   return false;
 }
@@ -184,6 +214,67 @@ export async function fetchValidatedHttps(
     request.on("error", reject);
     request.end();
   });
+}
+
+export interface RedirectFetchOptions {
+  init?: RequestInit;
+  maxBytes?: number;
+  maxRedirects?: number;
+  timeoutMs?: number;
+  fetcher?: typeof fetch;
+  resolve?: AddressResolver;
+  onUnsafeUrl?: (error: UnsafeOutboundUrlError) => Error;
+  tooManyRedirectsMessage?: string;
+}
+
+/**
+ * Fetches an HTTPS URL with manual redirect following, re-validating every
+ * redirect target's resolved IP before connecting and enforcing a single
+ * overall deadline across all hops.
+ */
+export async function fetchValidatedHttpsWithRedirects(
+  initialUrl: string,
+  options: RedirectFetchOptions = {},
+): Promise<{ response: Response; url: URL }> {
+  const maxRedirects = options.maxRedirects ?? 5;
+  const maxBytes = options.maxBytes ?? 5 * 1024 * 1024;
+  const timeoutMs = options.timeoutMs ?? 10_000;
+  const resolve = options.resolve ?? dnsLookup;
+  const deadline = Date.now() + timeoutMs;
+
+  const checkUrl = async (value: string) => {
+    try {
+      return await validatedHttpsUrl(value, resolve);
+    } catch (error) {
+      if (error instanceof UnsafeOutboundUrlError && options.onUnsafeUrl) {
+        throw options.onUnsafeUrl(error);
+      }
+      throw error;
+    }
+  };
+
+  let { url, address, family } = await checkUrl(initialUrl);
+  for (let redirect = 0; redirect <= maxRedirects; redirect += 1) {
+    const remainingMs = Math.max(1, deadline - Date.now());
+    const timeoutSignal = AbortSignal.timeout(remainingMs);
+    const signal = options.init?.signal
+      ? AbortSignal.any([options.init.signal, timeoutSignal])
+      : timeoutSignal;
+    const hopInit: RequestInit = { ...options.init, redirect: "manual", signal };
+    const response = options.fetcher
+      ? await options.fetcher(url, hopInit)
+      : await fetchValidatedHttps(url, address, family, hopInit, maxBytes);
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get("location");
+      if (!location || redirect === maxRedirects) {
+        throw new Error(options.tooManyRedirectsMessage ?? "Too many redirects");
+      }
+      ({ url, address, family } = await checkUrl(new URL(location, url).toString()));
+      continue;
+    }
+    return { response, url };
+  }
+  throw new Error(options.tooManyRedirectsMessage ?? "Too many redirects");
 }
 
 export async function fetchSafeHttps(

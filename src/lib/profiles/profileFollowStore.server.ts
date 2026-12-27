@@ -133,43 +133,20 @@ export class SupabaseProfileFollowStore implements ProfileFollowStore {
   }
 
   async countFollowers(followeeId: string): Promise<number> {
-    return this.countJoinable(followeeId, "followee_id", "follower_id");
+    const { data, error } = await this.supabase.rpc("count_profile_followers", {
+      p_profile_id: followeeId,
+    });
+    if (error) throw error;
+    return Number(data ?? 0);
   }
 
   async countFollowing(followerId: string): Promise<number> {
-    return this.countJoinable(followerId, "follower_id", "followee_id");
-  }
-
-  /**
-   * Count profile_follows rows in one direction whose OTHER end has a profiles
-   * row. A plain `count` over the join column would include a `follower_id`
-   * with no profile (followed before onboarding); this keeps the figure equal
-   * to what {@link listFollowers} renders.
-   */
-  private async countJoinable(
-    scopeValue: string,
-    scopeColumn: "follower_id" | "followee_id",
-    joinColumn: "follower_id" | "followee_id"
-  ): Promise<number> {
-    const edges = await readAllPages((from, to) => this.supabase
+    const { count, error } = await this.supabase
       .from("profile_follows")
-      .select(joinColumn)
-      .eq(scopeColumn, scopeValue)
-      .order(joinColumn)
-      .range(from, to));
-    const ids = [...new Set((edges as Record<string, string>[]).map((row) => row[joinColumn]))];
-    // Keep the profile count query below PostgREST's response and URL limits as
-    // well; this graph can be much larger than the displayed page size.
-    let count = 0;
-    for (let start = 0; start < ids.length; start += 1_000) {
-      const { count: pageCount, error } = await this.supabase
-        .from("profiles")
-        .select("id", { count: "exact", head: true })
-        .in("id", ids.slice(start, start + 1_000));
-      if (error) throw error;
-      count += pageCount ?? 0;
-    }
-    return count;
+      .select("followee_id", { count: "exact", head: true })
+      .eq("follower_id", followerId);
+    if (error) throw error;
+    return count ?? 0;
   }
 
   /** Shared paginator for listFollowers / listFollowing: composite keyset

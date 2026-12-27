@@ -12,8 +12,8 @@ export const ARCHIVE_BUDGET = {
   maxItems: 5_000,
   maxCollections: 2_000,
   maxSocialPosts: 5_000,
-  /** Serialized size of the whole snapshot JSON. */
-  maxSnapshotBytes: 8 * 1024 * 1024,
+  /** Serialized size of the whole snapshot JSON (aligned with Vercel 4.5 MB cap). */
+  maxSnapshotBytes: 4 * 1024 * 1024,
   /** Any single string value inside an entity. */
   maxStringFieldChars: 20_000,
   /** Operations accepted in one sync batch (also enforced by parseArchiveSyncBatch). */

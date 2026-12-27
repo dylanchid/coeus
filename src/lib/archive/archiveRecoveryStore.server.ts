@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createRecoverySnapshot, type ArchiveRevisionSummary, type ContentSnapshotSummary } from "./archiveRecovery.ts";
 import { parseArchiveSyncSnapshot, type ArchiveSyncSnapshot } from "./archiveSync.ts";
+import { parseArchiveItem } from "./archiveValidation.ts";
 import { fetchSafeContent } from "../safeContentFetch.server.ts";
 import { removeStoragePrefix } from "../storageCleanup.ts";
 import { readAllPages } from "../pagedRead.ts";
@@ -60,13 +61,13 @@ export class SupabaseArchiveRecoveryStore implements ArchiveRecoveryStore {
   }
 
   async restore(ownerId: string, revision: number) {
-    const archive = await this.archive(ownerId);
+    const archive = await this.archiveMeta(ownerId);
     const { data: target, error } = await this.supabase.from("archive_revisions").select("snapshot").eq("archive_id", archive.id).eq("revision", revision).maybeSingle();
     if (error) throw error;
     if (!target) throw new Error("Revision not found");
-    const restored = createRecoverySnapshot(snapshot((target as { snapshot: unknown }).snapshot), archive.current.revision + 1);
+    const restored = createRecoverySnapshot(snapshot((target as { snapshot: unknown }).snapshot), archive.currentRevision + 1);
     const { data, error: restoreError } = await this.supabase.rpc("restore_archive_revision", {
-      p_owner_id: ownerId, p_archive_id: archive.id, p_expected_revision: archive.current.revision, p_snapshot: restored,
+      p_owner_id: ownerId, p_archive_id: archive.id, p_expected_revision: archive.currentRevision, p_snapshot: restored,
     }).single();
     if (restoreError) throw restoreError;
     const result = data as { restored: boolean; snapshot: unknown };
@@ -75,9 +76,15 @@ export class SupabaseArchiveRecoveryStore implements ArchiveRecoveryStore {
   }
 
   async capture(ownerId: string, itemId: string): Promise<ContentSnapshotSummary> {
-    const archive = await this.archive(ownerId);
-    const item = archive.current.archive.items.find((candidate) => candidate.id === itemId);
-    if (!item) throw new Error("Archive item not found");
+    const [archive, itemRes] = await Promise.all([
+      this.archiveMeta(ownerId),
+      this.supabase.rpc("get_archive_item", { p_owner_id: ownerId, p_item_local_id: itemId }),
+    ]);
+    if (itemRes.error) throw itemRes.error;
+    if (!itemRes.data) throw new Error("Archive item not found");
+    const parsedItem = parseArchiveItem(itemRes.data);
+    if (!parsedItem.ok) throw new Error(`Stored archive item is corrupt: ${parsedItem.error}`);
+    const item = parsedItem.value;
     const captured = await fetchSafeContent(item.url);
     const sha256 = createHash("sha256").update(captured.body).digest("hex");
     const objectPath = `snapshots/${archive.id}/${itemId}/${sha256}.html`;
@@ -94,7 +101,7 @@ export class SupabaseArchiveRecoveryStore implements ArchiveRecoveryStore {
   }
 
   async content(ownerId: string, snapshotId: string) {
-    const archive = await this.archive(ownerId);
+    const archive = await this.archiveMeta(ownerId);
     const { data, error } = await this.supabase.from("content_snapshots").select("object_path,media_type").eq("archive_id", archive.id).eq("id", snapshotId).eq("status", "ready").maybeSingle();
     if (error) throw error;
     if (!data?.object_path) throw new Error("Captured content not found");
@@ -104,8 +111,8 @@ export class SupabaseArchiveRecoveryStore implements ArchiveRecoveryStore {
   }
 
   async deleteAccount(ownerId: string): Promise<void> {
-    let archive: { id: string; current: ArchiveSyncSnapshot } | null = null;
-    try { archive = await this.archive(ownerId); } catch { archive = null; }
+    let archive: { id: string; currentRevision: number } | null = null;
+    try { archive = await this.archiveMeta(ownerId); } catch { archive = null; }
     await removeStoragePrefix(this.supabase.storage.from("profile-media"), ownerId);
     if (archive) {
       await removeStoragePrefix(this.supabase.storage.from("archive-snapshots"), `snapshots/${archive.id}`);
@@ -114,12 +121,18 @@ export class SupabaseArchiveRecoveryStore implements ArchiveRecoveryStore {
     if (error) throw error;
   }
 
-  private async archive(ownerId: string): Promise<{ id: string; current: ArchiveSyncSnapshot }> {
+  private async archiveMeta(ownerId: string): Promise<{ id: string; currentRevision: number }> {
     const { data: archive, error: archiveError } = await this.supabase.from("archives").select("id,current_revision").eq("owner_id", ownerId).maybeSingle();
     if (archiveError) throw archiveError;
     if (!archive) throw new Error("Archive not found");
-    const { data: revision, error: revisionError } = await this.supabase.from("archive_revisions").select("snapshot").eq("archive_id", archive.id).eq("revision", archive.current_revision).single();
+    const row = archive as { id: string; current_revision: number };
+    return { id: row.id, currentRevision: row.current_revision };
+  }
+
+  private async archive(ownerId: string): Promise<{ id: string; current: ArchiveSyncSnapshot }> {
+    const meta = await this.archiveMeta(ownerId);
+    const { data: revision, error: revisionError } = await this.supabase.from("archive_revisions").select("snapshot").eq("archive_id", meta.id).eq("revision", meta.currentRevision).single();
     if (revisionError) throw revisionError;
-    return { id: archive.id, current: snapshot((revision as { snapshot: unknown }).snapshot) };
+    return { id: meta.id, current: snapshot((revision as { snapshot: unknown }).snapshot) };
   }
 }

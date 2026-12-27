@@ -28,10 +28,11 @@ async function resolveEmbedCompatibility(url: string): Promise<EmbedCompatibilit
   }
 }
 
-export function useReaderStoryActions({ updateArchive, previewMode, persist }: {
+export function useReaderStoryActions({ updateArchive, previewMode, persist, onMarkSeen }: {
   updateArchive: (update: (current: ArchiveData) => ArchiveData) => Promise<boolean>;
   previewMode: UserPrefs["articlePreviewMode"] | undefined;
   persist: (patch: Partial<UserPrefs>) => void;
+  onMarkSeen?: (articleId: string) => void;
 }) {
   const [shareTarget, setShareTarget] = useState<ReaderShareTarget | null>(null);
   const [shareStatus, setShareStatus] = useState("");
@@ -47,6 +48,7 @@ export function useReaderStoryActions({ updateArchive, previewMode, persist }: {
     window.open(url, "_blank", "noopener,noreferrer");
   }, []);
   const openStory = useCallback((article: Article, sourceName: string, sourceHomeUrl: string | undefined, sourceTopic: string) => {
+    onMarkSeen?.(article.id);
     if (previewMode === "external") {
       openOriginal(article.url);
       return;
@@ -57,7 +59,7 @@ export function useReaderStoryActions({ updateArchive, previewMode, persist }: {
         current && current.article.url === article.url ? { ...current, compatibility } : current,
       );
     });
-  }, [openOriginal, previewMode]);
+  }, [openOriginal, previewMode, onMarkSeen]);
   const onShareDone = useCallback((message: string) => {
     setShareStatus(message);
     window.setTimeout(() => setShareStatus(""), 2800);

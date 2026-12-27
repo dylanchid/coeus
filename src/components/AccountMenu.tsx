@@ -59,12 +59,10 @@ export function AccountMenu() {
       trigger={
         <>
           <span className="account-name">{label}</span>
-          <span
-            className="account-avatar"
-            style={user?.avatarUrl ? { backgroundImage: `url("${user.avatarUrl}")` } : undefined}
-            aria-hidden="true"
-          >
-            {user?.avatarUrl ? null : initial}
+          <span className="account-avatar" aria-hidden="true">
+            {user?.avatarUrl ? (
+              <img className="account-avatar-img" src={user.avatarUrl} alt="" width={24} height={24} decoding="async" />
+            ) : initial}
           </span>
           <span className="account-caret"><CaretIcon /></span>
         </>

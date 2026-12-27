@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { applyArchiveSyncBatch, createInitialSyncSnapshot } from "../archive/archiveSync.ts";
 import { createDemoArchive } from "../archive/archiveFixtures.ts";
-import { computeDirtyItems, runDestinationDelivery } from "./destinationDelivery.ts";
+import { computeDirtyItems, NOTION_DELIVERED_FIELDS, runDestinationDelivery } from "./destinationDelivery.ts";
 
 function delivery(itemId, lastDeliveredRevision, externalRef, status = "delivered") {
   return {
@@ -74,6 +74,18 @@ test("editing one item's field only marks that item dirty", () => {
   });
 });
 
+test("NOTION_DELIVERED_FIELDS skips isRead, starred, and collectionIds edits on already-delivered items", () => {
+  const initial = createInitialSyncSnapshot(createDemoArchive());
+  const deliveries = initial.archive.items.map((item) => delivery(item.id, 0, `ext-${item.id}`));
+  const original = initial.archive.items.find((item) => item.id === "demo-links");
+  const { snapshot } = applyArchiveSyncBatch(initial, batch(0, [
+    upsert("op-read", { ...original, isRead: !original.isRead, starred: !original.starred, collectionIds: ["c-new"] }, ["isRead", "starred", "collectionIds"]),
+  ]));
+
+  assert.deepEqual(computeDirtyItems(snapshot, deliveries, NOTION_DELIVERED_FIELDS), []);
+  assert.equal(computeDirtyItems(snapshot, deliveries).length, 1, "obsidian_git still sees full field diff");
+});
+
 test("deleting a previously delivered item produces a delete action", () => {
   const initial = createInitialSyncSnapshot(createDemoArchive());
   const deliveries = initial.archive.items.map((item) => delivery(item.id, 0, `ext-${item.id}`));
@@ -116,4 +128,27 @@ test("runDestinationDelivery stops the batch on the first auth failure", async (
   assert.equal(outcomes.length, 2);
   assert.equal(outcomes[0].result.ok, true);
   assert.equal(outcomes[1].result.authError, true);
+});
+
+test("runDestinationDelivery stops immediately on 429 rate limit or 5xx error", async () => {
+  for (const httpStatus of [429, 503]) {
+    const snapshot = createInitialSyncSnapshot(createDemoArchive());
+    const calls = [];
+    const adapter = {
+      async pushUpsert(item) {
+        calls.push(item.id);
+        if (calls.length === 2) return { ok: false, httpStatus, error: `HTTP ${httpStatus}` };
+        return { ok: true, externalRef: `ext-${item.id}` };
+      },
+      async pushDelete() {
+        throw new Error("not expected in this test");
+      },
+    };
+
+    const outcomes = await runDestinationDelivery(snapshot, [], adapter);
+    assert.equal(calls.length, 2);
+    assert.equal(outcomes.length, 2);
+    assert.equal(outcomes[0].result.ok, true);
+    assert.equal(outcomes[1].result.httpStatus, httpStatus);
+  }
 });

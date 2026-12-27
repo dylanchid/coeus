@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
  * Test-only sign-in. Playwright's authenticated journeys — and local profile
  * work when OAuth redirect URIs aren't configured for localhost — need a
  * deterministic signed-in session without a real OAuth round trip, so this
- * route creates/reuses the requested test user through local email/password
+ * route creates/reuses the requested test user through admin-created, confirmed test accounts and password
  * auth on a request-scoped client, which writes the same `sb-*` cookies the
  * OAuth callback would.
  *
@@ -52,13 +52,14 @@ export async function POST(request: Request): Promise<Response> {
   const supabase = await createRequestSupabaseClient();
   const password = `coeus-dev-${email}`;
 
-  const { error: signUpError } = await supabase.auth.signUp({
-    email,
-    password,
-    options: userMetadata ? { data: userMetadata } : undefined,
+  // Reserved test accounts use the admin boundary: hosted signup may require
+  // email confirmation or rate-limit public signup even when this route is armed.
+  const admin = createAdminSupabaseClient();
+  const { error: createError } = await admin.auth.admin.createUser({
+    email, password, email_confirm: true, user_metadata: userMetadata,
   });
-  if (signUpError && !/already|registered|exists/i.test(signUpError.message)) {
-    return Response.json({ error: signUpError.message }, { status: 502 });
+  if (createError && !/already|registered|exists/i.test(createError.message)) {
+    return Response.json({ error: createError.message }, { status: 502 });
   }
 
   const { data: session, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
@@ -88,11 +89,22 @@ export async function DELETE(request: Request): Promise<Response> {
 
   if (new URL(request.url).searchParams.get("purge") === "1") {
     const admin = createAdminSupabaseClient();
-    const { data, error } = await admin.auth.admin.listUsers({ perPage: 200 });
-    if (error) return Response.json({ error: error.message }, { status: 502 });
-    const stale = data.users.filter((user) => user.email?.toLowerCase().endsWith(TEST_EMAIL_DOMAIN));
-    await Promise.all(stale.map((user) => admin.auth.admin.deleteUser(user.id)));
-    return Response.json({ purged: stale.length });
+    const staleIds: string[] = [];
+    for (let page = 1; ; page += 1) {
+      const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+      if (error) {
+        const hint = /HS256|invalid JWT/i.test(error.message)
+          ? " (check that SUPABASE_SECRET_KEY matches the target Supabase stack, e.g. `supabase status -o env` for local CLI)"
+          : "";
+        return Response.json({ error: `${error.message}${hint}` }, { status: 502 });
+      }
+      for (const user of data.users) {
+        if (user.email?.toLowerCase().endsWith(TEST_EMAIL_DOMAIN)) staleIds.push(user.id);
+      }
+      if (data.users.length < 200) break;
+    }
+    await Promise.all(staleIds.map((id) => admin.auth.admin.deleteUser(id)));
+    return Response.json({ purged: staleIds.length });
   }
 
   return new Response(null, { status: 204 });

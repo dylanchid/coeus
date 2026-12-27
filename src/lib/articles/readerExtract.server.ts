@@ -48,13 +48,13 @@ function trimChildren(el: Element, startWords: number): { words: number; truncat
 }
 
 /**
- * Trims the sanitised HTML to the first whole blocks within the word budget.
- * Descends into the structural wrapper the extractor adds, then — for pages
- * whose body is one or two huge nodes (classic single-`<td>` / `<font>` essays)
- * — keeps descending into the largest remaining child so the excerpt stays a
- * navigation aid rather than the whole article (PRD 6.1.2).
+ * Trims the sanitised HTML to the first whole blocks within the word budget and
+ * rewrites remaining `<img>` tags to the same-origin proxy in one DOM pass.
  */
-function truncateToBudget(contentHtml: string): { html: string; wordCount: number; truncated: boolean } {
+function truncateAndProxify(
+  contentHtml: string,
+  baseUrl: string,
+): { html: string; wordCount: number; truncated: boolean; leadImage: string | null } {
   const root = fragmentBody(contentHtml);
   let container: Element = root;
   while (container.children.length === 1 && WRAPPER_TAGS.has(container.children[0].tagName)) {
@@ -72,18 +72,8 @@ function truncateToBudget(contentHtml: string): { html: string; wordCount: numbe
     truncated = true;
   }
 
-  return { html: container.innerHTML, wordCount: words, truncated };
-}
-
-/**
- * Rewrites every inline `<img src>` to the same-origin image proxy and returns
- * the first one as the lead image. Without this the app CSP (`img-src 'self'`)
- * would blank every publisher image in the reader content.
- */
-function proxifyImages(contentHtml: string, baseUrl: string): { html: string; leadImage: string | null } {
-  const body = fragmentBody(contentHtml);
   let leadImage: string | null = null;
-  for (const img of body.querySelectorAll("img")) {
+  for (const img of container.querySelectorAll("img")) {
     const absolute = resolveHttps(img.getAttribute("src") ?? undefined, baseUrl);
     if (!absolute) {
       img.remove();
@@ -94,7 +84,8 @@ function proxifyImages(contentHtml: string, baseUrl: string): { html: string; le
     img.setAttribute("loading", "lazy");
     leadImage ??= proxied;
   }
-  return { html: body.innerHTML, leadImage };
+
+  return { html: container.innerHTML, wordCount: words, truncated, leadImage };
 }
 
 /**
@@ -112,23 +103,22 @@ export async function extractReaderView(html: string, baseUrl: string): Promise<
   if (!parsed?.content || (parsed.wordCount ?? 0) < 50) return null;
 
   const sanitized = sanitizeReaderHtml(parsed.content, baseUrl);
-  const trimmed = truncateToBudget(sanitized);
-  if (trimmed.wordCount < 50) return null;
-  const proxied = proxifyImages(trimmed.html, baseUrl);
+  const result = truncateAndProxify(sanitized, baseUrl);
+  if (result.wordCount < 50) return null;
 
   // Fall back to defuddle's og:image, routed through the same-origin proxy.
   const ogImage = resolveHttps(parsed.image || undefined, baseUrl);
   const leadImage =
-    proxied.leadImage ?? (ogImage ? `${IMAGE_PROXY_PATH}?url=${encodeURIComponent(ogImage)}` : null);
+    result.leadImage ?? (ogImage ? `${IMAGE_PROXY_PATH}?url=${encodeURIComponent(ogImage)}` : null);
 
   return {
     title: (parsed.title ?? "").replace(/\s+/g, " ").trim(),
     byline: (parsed.author ?? "").replace(/\s+/g, " ").trim(),
     excerpt: (parsed.description ?? "").replace(/\s+/g, " ").trim(),
-    contentHtml: proxied.html,
-    wordCount: trimmed.wordCount,
+    contentHtml: result.html,
+    wordCount: result.wordCount,
     leadImage,
-    truncated: trimmed.truncated,
+    truncated: result.truncated,
     index: inferArticleIndex({ title: parsed.title ?? "", description: parsed.description ?? "" }),
   };
 }

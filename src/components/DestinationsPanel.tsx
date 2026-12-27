@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Destination, DestinationDelivery, DestinationKind } from "@/lib/destinations/destinations";
 
 const NOTION_OAUTH_START_URL = "/api/archive/destinations/notion/oauth/start";
@@ -48,9 +48,17 @@ interface DestinationCard {
   deliveries: DestinationDelivery[];
 }
 
-export function DestinationsPanel({ onNotice }: { onNotice?: (message: string) => void }) {
+export function DestinationsPanel({
+  onNotice,
+  signedIn = true,
+}: {
+  onNotice?: (message: string) => void;
+  signedIn?: boolean;
+}) {
   const [cards, setCards] = useState<Partial<Record<DestinationKind, DestinationCard>>>({});
-  const [loading, setLoading] = useState(true);
+  const [expanded, setExpanded] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [busyKind, setBusyKind] = useState<DestinationKind | null>(null);
   const [obsidianFormOpen, setObsidianFormOpen] = useState(false);
   const [obsidianRepo, setObsidianRepo] = useState("");
@@ -58,9 +66,14 @@ export function DestinationsPanel({ onNotice }: { onNotice?: (message: string) =
   const [obsidianPathPrefix, setObsidianPathPrefix] = useState("");
   const [obsidianToken, setObsidianToken] = useState("");
 
-  const notify = (message: string) => onNotice?.(message);
+  const notify = useCallback((message: string) => onNotice?.(message), [onNotice]);
 
-  const load = async () => {
+  const load = useCallback(async () => {
+    if (!signedIn) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     try {
       const response = await requestJson("/api/archive/destinations");
       const body = (await response.json()) as { destinations: Destination[] };
@@ -76,36 +89,37 @@ export function DestinationsPanel({ onNotice }: { onNotice?: (message: string) =
         next[destination.kind] = { destination, deliveries };
       }
       setCards(next);
+      setLoaded(true);
     } catch (error) {
       // Signed out is an expected state for this passive load: the cards already read "Not connected".
       if ((error as { status?: number }).status !== 401) notify(error instanceof Error ? error.message : "Destinations are unavailable");
     } finally {
       setLoading(false);
     }
-  };
+  }, [signedIn, notify]);
 
-  // Loads on mount; if the Notion OAuth callback redirected back here with a
-  // result, surfaces it once (after the reload) and then cleans the URL.
+  // If the Notion OAuth callback redirected back here with a result, surface it
+  // once, expand the panel, and clean the URL. Otherwise wait until expanded
+  // (and signed in) before fetching destinations.
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      await load();
-      if (cancelled) return;
-      const params = new URLSearchParams(window.location.search);
-      const destination = params.get("destination");
-      const status = params.get("status");
-      if (!destination || !status) return;
-      const label = KIND_LABEL[destination as DestinationKind] ?? destination;
-      notify(status === "connected" ? `${label} connected` : (params.get("message") ?? `Connecting ${label} failed`));
-      const url = new URL(window.location.href);
-      url.searchParams.delete("destination");
-      url.searchParams.delete("status");
-      url.searchParams.delete("message");
-      window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
-    })();
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const params = new URLSearchParams(window.location.search);
+    const destination = params.get("destination");
+    const status = params.get("status");
+    if (!destination || !status) return;
+    const label = KIND_LABEL[destination as DestinationKind] ?? destination;
+    notify(status === "connected" ? `${label} connected` : (params.get("message") ?? `Connecting ${label} failed`));
+    queueMicrotask(() => setExpanded(true));
+    const url = new URL(window.location.href);
+    url.searchParams.delete("destination");
+    url.searchParams.delete("status");
+    url.searchParams.delete("message");
+    window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [notify]);
+
+  useEffect(() => {
+    if (!expanded || !signedIn || loaded) return;
+    void Promise.resolve().then(() => load());
+  }, [expanded, signedIn, loaded, load]);
 
   const connectObsidian = async () => {
     setBusyKind("obsidian_git");
@@ -164,7 +178,11 @@ export function DestinationsPanel({ onNotice }: { onNotice?: (message: string) =
   };
 
   return (
-    <details className="archive-portability">
+    <details
+      className="archive-portability"
+      open={expanded}
+      onToggle={(event) => setExpanded(event.currentTarget.open)}
+    >
       <summary>Sync destinations</summary>
       <div className="archive-sidebar-actions destinations-panel" aria-label="Sync destinations">
         {loading ? <p className="archive-sync-state" role="status">Loading destinations…</p> : null}

@@ -38,7 +38,7 @@ type CollectionRow = {
   slug: string;
   name: string;
   owner_id: string;
-  visibility: "public" | "unlisted";
+  visibility: "private" | "followers" | "public" | "unlisted";
   unpublished_at: string | null;
 };
 
@@ -90,7 +90,10 @@ export class SupabaseNotificationStore implements NotificationStore {
     const rows = (data ?? []) as unknown as NotificationRow[];
     const hasMore = rows.length > limit;
     const pageRows = rows.slice(0, limit);
-    const targets = await this.resolveTargets(recipientId, pageRows);
+    const [targets, unreadCount] = await Promise.all([
+      this.resolveTargets(recipientId, pageRows),
+      this.unreadCount(recipientId),
+    ]);
     const items: NotificationItem[] = pageRows.map((row) => {
       const actor = Array.isArray(row.actor) ? row.actor[0] ?? null : row.actor;
       return {
@@ -111,7 +114,7 @@ export class SupabaseNotificationStore implements NotificationStore {
       items,
       hasMore,
       nextCursor: hasMore && last ? encodeNotificationCursor({ ts: last.created_at, id: last.id }) : null,
-      unreadCount: await this.unreadCount(recipientId),
+      unreadCount,
     };
   }
 
@@ -142,45 +145,78 @@ export class SupabaseNotificationStore implements NotificationStore {
     const collections = new Map<string, CollectionRow>();
     const posts = new Map<string, PostRow>();
 
-    if (collectionIds.length) {
-      const { data, error } = await this.supabase
-        .from("collection_publications")
-        .select("id,slug,name,owner_id,visibility,unpublished_at")
-        .in("id", collectionIds);
-      if (error) throw error;
-      for (const row of (data ?? []) as CollectionRow[]) collections.set(row.id, row);
-    }
-    if (postIds.length) {
-      const { data, error } = await this.supabase
-        .from("posts")
-        .select("id,title,author_id,visibility")
-        .in("id", postIds);
-      if (error) throw error;
-      for (const row of (data ?? []) as PostRow[]) posts.set(row.id, row);
-    }
+    const [collectionRes, postRes] = await Promise.all([
+      collectionIds.length
+        ? this.supabase
+            .from("collection_publications")
+            .select("id,slug,name,owner_id,visibility,unpublished_at")
+            .in("id", collectionIds)
+        : Promise.resolve({ data: [], error: null }),
+      postIds.length
+        ? this.supabase
+            .from("posts")
+            .select("id,title,author_id,visibility")
+            .in("id", postIds)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (collectionRes.error) throw collectionRes.error;
+    if (postRes.error) throw postRes.error;
+    for (const row of (collectionRes.data ?? []) as CollectionRow[]) collections.set(row.id, row);
+    for (const row of (postRes.data ?? []) as PostRow[]) posts.set(row.id, row);
 
     const ownerIds = [
       ...collections.values().map((row) => row.owner_id),
       ...posts.values().map((row) => row.author_id),
     ];
-    const profiles = await this.handlesFor(ownerIds);
+    const followerCheckOwnerIds = [...new Set([
+      ...[...collections.values()]
+        .filter((row) => row.unpublished_at === null && row.visibility === "followers" && row.owner_id !== recipientId)
+        .map((row) => row.owner_id),
+      ...[...posts.values()]
+        .filter((row) => row.visibility === "followers" && row.author_id !== recipientId)
+        .map((row) => row.author_id),
+    ])];
+    const [profiles, followedOwners] = await Promise.all([
+      this.handlesFor(ownerIds),
+      this.followedOwnerIds(recipientId, followerCheckOwnerIds),
+    ]);
     const targets = new Map<string, NotificationItem["target"]>();
 
     for (const row of collections.values()) {
       const handle = profiles.get(row.owner_id);
-      const visible = row.unpublished_at === null && (row.visibility === "public" || row.owner_id === recipientId);
+      const visible =
+        row.unpublished_at === null &&
+        (row.visibility === "public" ||
+          row.visibility === "unlisted" ||
+          row.owner_id === recipientId ||
+          (row.visibility === "followers" && followedOwners.has(row.owner_id)));
       if (visible && handle) {
         targets.set(`collection:${row.id}`, { type: "collection", label: row.name, href: `/c/${row.slug}` });
       }
     }
     for (const row of posts.values()) {
       const handle = profiles.get(row.author_id);
-      const visible = row.visibility === "public" || row.visibility === "unlisted" || row.author_id === recipientId;
+      const visible =
+        row.visibility === "public" ||
+        row.visibility === "unlisted" ||
+        row.author_id === recipientId ||
+        (row.visibility === "followers" && followedOwners.has(row.author_id));
       if (visible && handle) {
         targets.set(`post:${row.id}`, { type: "post", label: row.title, href: `/@${handle}?tab=posts` });
       }
     }
     return targets;
+  }
+
+  private async followedOwnerIds(recipientId: string, ownerIds: readonly string[]): Promise<Set<string>> {
+    if (!ownerIds.length) return new Set();
+    const { data, error } = await this.supabase
+      .from("profile_follows")
+      .select("followee_id")
+      .eq("follower_id", recipientId)
+      .in("followee_id", ownerIds);
+    if (error) throw error;
+    return new Set(((data ?? []) as { followee_id: string }[]).map((row) => row.followee_id));
   }
 
   private async handlesFor(ids: readonly string[]): Promise<Map<string, string>> {

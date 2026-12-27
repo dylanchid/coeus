@@ -121,9 +121,10 @@ export class SupabaseConversationProfileReader implements ConversationProfileRea
     const level3 = level2.length ? await this.childrenOf(level2.map((r) => r.id)) : [];
     const all = [...roots, ...level2, ...level3];
 
-    const targets = await this.resolveTargets(all);
-    // Parent author handles, for the "replying to @handle" lead on level 3.
-    const authorHandles = await this.handlesFor(all.map((r) => r.author_id));
+    const [targets, authorHandles] = await Promise.all([
+      this.resolveTargets(all),
+      this.handlesFor(all.map((r) => r.author_id)),
+    ]);
     const byId = new Map(all.map((r) => [r.id, r]));
 
     return all.map((row) => {
@@ -195,24 +196,22 @@ export class SupabaseConversationProfileReader implements ConversationProfileRea
     const pageRows = descRows.slice(0, limit);
 
     const all = [rootRow, ...pageRows];
-    const targets = await this.resolveTargets(all);
-
-    // Author handles for every row on the page, its parent, and the root. A
-    // parent can sit on an earlier page, so resolve any parent id not already
-    // in hand with one extra bounded lookup.
     const authorByReplyId = new Map<string, string>(all.map((r) => [r.id, r.author_id]));
     const missingParentIds = [
       ...new Set(pageRows.map((r) => r.parent_id).filter((id): id is string => Boolean(id) && !authorByReplyId.has(id!))),
     ];
-    if (missingParentIds.length) {
-      const { data, error } = await this.supabase
-        .from("replies")
-        .select("id,author_id")
-        .in("id", missingParentIds);
-      if (error) throw error;
-      for (const row of (data ?? []) as { id: string; author_id: string }[]) {
-        authorByReplyId.set(row.id, row.author_id);
-      }
+    const [targets, missingParentsRes] = await Promise.all([
+      this.resolveTargets(all),
+      missingParentIds.length
+        ? this.supabase
+            .from("replies")
+            .select("id,author_id")
+            .in("id", missingParentIds)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (missingParentsRes.error) throw missingParentsRes.error;
+    for (const row of (missingParentsRes.data ?? []) as { id: string; author_id: string }[]) {
+      authorByReplyId.set(row.id, row.author_id);
     }
     const handles = await this.handlesFor([...authorByReplyId.values()]);
 
@@ -277,46 +276,52 @@ export class SupabaseConversationProfileReader implements ConversationProfileRea
     const postIds = [...new Set(rows.filter((r) => r.target_type === "post").map((r) => r.target_id))];
     const map = new Map<string, LoadedTarget>();
 
-    if (collectionIds.length) {
-      const { data, error } = await this.supabase
-        .from("collection_publications")
-        .select("id,slug,name,visibility,owner_id,unpublished_at")
-        .in("id", collectionIds);
-      if (error) throw error;
-      const live = ((data ?? []) as CollectionRow[]).filter((row) => row.unpublished_at === null);
-      const handles = await this.handlesFor(live.map((row) => row.owner_id));
-      for (const row of live) {
-        map.set(`collection:${row.id}`, {
-          kind: "collection",
-          slug: row.slug,
-          name: row.name,
-          visibility: row.visibility,
-          ownerId: row.owner_id,
-          ownerHandle: handles.get(row.owner_id) ?? "",
-        });
-      }
+    const [collectionRes, postRes] = await Promise.all([
+      collectionIds.length
+        ? this.supabase
+            .from("collection_publications")
+            .select("id,slug,name,visibility,owner_id,unpublished_at")
+            .in("id", collectionIds)
+        : Promise.resolve({ data: [], error: null }),
+      postIds.length
+        ? this.supabase
+            .from("posts")
+            .select("id,title,url,source_name,author,visibility,author_id")
+            .in("id", postIds)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (collectionRes.error) throw collectionRes.error;
+    if (postRes.error) throw postRes.error;
+
+    const liveCollections = ((collectionRes.data ?? []) as CollectionRow[]).filter((row) => row.unpublished_at === null);
+    const posts = (postRes.data ?? []) as PostRow[];
+    const handles = await this.handlesFor([
+      ...liveCollections.map((row) => row.owner_id),
+      ...posts.map((row) => row.author_id),
+    ]);
+
+    for (const row of liveCollections) {
+      map.set(`collection:${row.id}`, {
+        kind: "collection",
+        slug: row.slug,
+        name: row.name,
+        visibility: row.visibility,
+        ownerId: row.owner_id,
+        ownerHandle: handles.get(row.owner_id) ?? "",
+      });
     }
 
-    if (postIds.length) {
-      const { data, error } = await this.supabase
-        .from("posts")
-        .select("id,title,url,source_name,author,visibility,author_id")
-        .in("id", postIds);
-      if (error) throw error;
-      const posts = (data ?? []) as PostRow[];
-      const handles = await this.handlesFor(posts.map((row) => row.author_id));
-      for (const row of posts) {
-        map.set(`post:${row.id}`, {
-          kind: "post",
-          title: row.title,
-          url: row.url,
-          sourceName: row.source_name ?? "",
-          author: row.author ?? "",
-          visibility: row.visibility,
-          ownerId: row.author_id,
-          ownerHandle: handles.get(row.author_id) ?? "",
-        });
-      }
+    for (const row of posts) {
+      map.set(`post:${row.id}`, {
+        kind: "post",
+        title: row.title,
+        url: row.url,
+        sourceName: row.source_name ?? "",
+        author: row.author ?? "",
+        visibility: row.visibility,
+        ownerId: row.author_id,
+        ownerHandle: handles.get(row.author_id) ?? "",
+      });
     }
 
     return map;

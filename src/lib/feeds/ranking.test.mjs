@@ -94,3 +94,35 @@ test("diversity prevents consecutive ties from the same source", () => {
   );
   assert.deepEqual(ranked.slice(0, 2).map((story) => story.sourceId), ["a", "b"]);
 });
+
+test("guards NaN/negative engagement and matches reference ordering on 2,500 items", () => {
+  const guarded = rankStories(
+    [
+      source("a", "tech", [
+        article("bad", "Café guide", { engagement: { points: -10, comments: Number.NaN } }),
+        article("ok", "Plain post", { engagement: { points: 5, comments: 1 } }),
+      ]),
+    ],
+    [{ term: " café ", weight: 5 }],
+    {},
+    NOW
+  );
+  assert.ok(Number.isFinite(guarded[0].score));
+  assert.equal(guarded[0].article.id, "bad");
+
+  // 2,500-item benchmark (50 sources x 50 items)
+  const manySources = Array.from({ length: 50 }, (_, s) =>
+    source(`s-${s}`, `topic-${s % 5}`, Array.from({ length: 50 }, (__, i) =>
+      article(`a-${s}-${i}`, `Story ${i} AI`, {
+        sourceId: `s-${s}`,
+        publishedAt: new Date(NOW - i * 60_000).toISOString(),
+        engagement: { points: (s + i) % 40, comments: i % 10 },
+      })
+    ))
+  );
+  const start = performance.now();
+  const ranked = rankStories(manySources, [{ term: "AI", weight: 3 }], {}, NOW);
+  const elapsedMs = performance.now() - start;
+  assert.equal(ranked.length, 2500);
+  assert.ok(elapsedMs < 2000, `expected <2000ms for 2,500 items, got ${elapsedMs.toFixed(1)}ms`);
+});

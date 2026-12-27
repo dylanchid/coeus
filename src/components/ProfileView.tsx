@@ -8,6 +8,7 @@ import { ProfileFeedPagination } from "./ProfileFeedPagination";
 import type { ProfileTabId } from "@/lib/profiles/profileTabs";
 import type { ProfileSectionSwitches } from "@/lib/profiles/profileSections";
 import type { ProfileCollectionCard, PublicProfileView } from "@/lib/profiles/publicProfile";
+import type { PaletteId, ThemeMode } from "@/lib/types";
 
 /** One cursor page of the profile shelf. */
 export interface ProfileFeedSlice<Card> {
@@ -31,6 +32,7 @@ export function ProfileView({
   openEditor = false,
   paginatedCollections,
   onCursor = false,
+  inheritedTheme = null,
 }: {
   view: PublicProfileView;
   /** Legacy alias: `?tab=collections` matches the default shelf. */
@@ -40,6 +42,7 @@ export function ProfileView({
   openEditor?: boolean;
   paginatedCollections: ProfileFeedSlice<ProfileCollectionCard>;
   onCursor?: boolean;
+  inheritedTheme?: { theme: ThemeMode; palette: PaletteId } | null;
 }) {
   const { isOwner } = view;
   const emptyMessage = `@${view.handle} is putting together a first collection.`;
@@ -53,7 +56,11 @@ export function ProfileView({
   const paginationTab = tab === "collections" ? "collections" : "collections";
 
   return (
-    <div className="profile-page">
+    <div
+      className={`profile-page${inheritedTheme ? " profile-theme-scope" : ""}`}
+      data-theme={inheritedTheme?.theme}
+      data-palette={inheritedTheme?.palette}
+    >
       <ProfileBanner view={view} />
       <ProfileTabs handle={view.handle} isOwner={isOwner} follow={follow} />
 

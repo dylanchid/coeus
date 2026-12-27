@@ -7,6 +7,31 @@ function collectionSourceId(slug: string): string {
   return `c:${slug}`;
 }
 
+function readerStoryLink(page: Page, title: string) {
+  return page.getByRole("link", { name: `${title} (opens in a new tab)`, exact: true });
+}
+
+async function waitForCollectionFeedStory(
+  page: Page,
+  sourceId: string,
+  publication: { slug: string; name: string },
+  title: string,
+): Promise<void> {
+  await expect.poll(async () => {
+    const response = await page.request.post("/api/feeds", {
+      data: {
+        ids: [sourceId],
+        customSources: [{ id: sourceId, name: publication.name }],
+        limit: 30,
+        hours: 168,
+      },
+    });
+    if (!response.ok()) return false;
+    const body = await response.json() as { sources?: { articles?: { title: string }[] }[] };
+    return body.sources?.some((source) => source.articles?.some((article) => article.title === title)) ?? false;
+  }, { timeout: 30_000 }).toBe(true);
+}
+
 async function waitForCollectionInPrefs(page: Page, sourceId: string): Promise<void> {
   await expect.poll(async () => page.evaluate((id) => {
     const raw = localStorage.getItem("coeus.prefs.v1");
@@ -27,6 +52,10 @@ test("follow collection wires a Reader column without disturbing profile follows
   const guestContext = await browser.newContext();
   const guestPage = await guestContext.newPage();
   await seedFirstRunSkipped(guestPage);
+  await guestPage.addInitScript(() => {
+    const prefs = JSON.parse(localStorage.getItem("coeus.prefs.v1") ?? "{}");
+    localStorage.setItem("coeus.prefs.v1", JSON.stringify({ sourceOrder: [], ...prefs, homeView: "grid" }));
+  });
   await guestPage.route("**/*", (route) => {
     const url = route.request().url();
     if (url.includes("example.com")) return route.fulfill({ status: 200, body: "<html></html>", contentType: "text/html" });
@@ -50,7 +79,11 @@ test("follow collection wires a Reader column without disturbing profile follows
     await expect(column).toBeVisible({ timeout: 30_000 });
     await expect(column.locator(".source-collection-kicker")).toHaveText("[COLLECTION]");
     await expect(column.getByRole("link", { name: new RegExp(publication.name) })).toHaveAttribute("href", `/c/${publication.slug}`);
-    await expect(column.getByRole("link", { name: `Reader entry ${suffix}` })).toBeVisible();
+    const storyTitle = `Reader entry ${suffix}`;
+    await waitForCollectionFeedStory(guestPage, sourceId, publication, storyTitle);
+    await expect(column.locator("li").filter({ has: readerStoryLink(guestPage, storyTitle) })).toBeVisible({
+      timeout: 20_000,
+    });
 
     await guestPage.goto(`/c/${publication.slug}`);
     await guestPage.locator(".public-collection-hero").getByRole("button", { name: "Following collection ✓" }).click();
@@ -63,6 +96,10 @@ test("follow collection wires a Reader column without disturbing profile follows
   const followerContext = await browser.newContext();
   const followerPage = await followerContext.newPage();
   await seedFirstRunSkipped(followerPage);
+  await followerPage.addInitScript(() => {
+    const prefs = JSON.parse(localStorage.getItem("coeus.prefs.v1") ?? "{}");
+    localStorage.setItem("coeus.prefs.v1", JSON.stringify({ sourceOrder: [], ...prefs, homeView: "grid" }));
+  });
   await followerPage.route("**/*", (route) => {
     const url = route.request().url();
     if (url.includes("example.com")) return route.fulfill({ status: 200, body: "<html></html>", contentType: "text/html" });
@@ -82,7 +119,12 @@ test("follow collection wires a Reader column without disturbing profile follows
       expect.objectContaining({ id: publication.id, slug: publication.slug }),
     ]));
 
+    const followerFollowedLoaded = followerPage.waitForResponse(
+      (response) =>
+        response.url().includes("/api/collections/followed") && response.request().method() === "GET" && response.ok(),
+    );
     await followerPage.goto("/");
+    await followerFollowedLoaded;
     await expect(followerPage.locator(`.source-col[data-source="${sourceId}"]`)).toBeVisible({ timeout: 30_000 });
     const prefsBeforeProfileFollow = await followerPage.evaluate(() => localStorage.getItem("coeus.prefs.v1"));
     const orderBefore = JSON.parse(prefsBeforeProfileFollow ?? "{}").sourceOrder as string[];

@@ -91,13 +91,15 @@ export async function loadThreadPage(
   let followsProfileOwner = false;
   let followsTargetOwner = false;
   if (viewerId !== null && !isOwner) {
-    followsProfileOwner = await followStore.isFollowing(viewerId, profile.id);
-    followsTargetOwner =
-      targetOwnerId === null
-        ? false
-        : targetOwnerId === profile.id
-          ? followsProfileOwner
-          : await followStore.isFollowing(viewerId, targetOwnerId);
+    if (targetOwnerId !== null && targetOwnerId !== profile.id) {
+      [followsProfileOwner, followsTargetOwner] = await Promise.all([
+        followStore.isFollowing(viewerId, profile.id),
+        followStore.isFollowing(viewerId, targetOwnerId),
+      ]);
+    } else {
+      followsProfileOwner = await followStore.isFollowing(viewerId, profile.id);
+      followsTargetOwner = targetOwnerId === profile.id ? followsProfileOwner : false;
+    }
   }
   const follows = new Set<string>(followsTargetOwner && targetOwnerId ? [targetOwnerId] : []);
 

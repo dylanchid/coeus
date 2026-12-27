@@ -5,7 +5,7 @@
 // no route or component value-imports it. See the server-only-vs-node-test note.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { parseArchiveSyncSnapshot } from "../archive/archiveSync.ts";
+import { parseArchiveItem } from "../archive/archiveValidation.ts";
 import { derivePostSnapshot, parsePostSnapshot, type Post, type PublishPostRequest } from "./post.ts";
 import { PostItemNotFoundError } from "./postErrors.ts";
 import type { OwnedPost } from "../profiles/publicProfile.ts";
@@ -66,7 +66,7 @@ export interface PublicPostReader {
    * (author_id, created_at desc, id desc); the isListable cut still happens in
    * deriveProfileView, so a page may render shorter than `limit`.
    */
-  pageByAuthor(authorId: string, page: ProfileFeedPageRequest): Promise<ProfileFeedPage<OwnedPost>>;
+  pageByAuthor(authorId: string, page: ProfileFeedPageRequest, viewer?: Viewer): Promise<ProfileFeedPage<OwnedPost>>;
 }
 
 /**
@@ -121,12 +121,22 @@ export class SupabasePostPublicationStore implements PostPublicationStore, Publi
     return count ?? 0;
   }
 
-  async pageByAuthor(authorId: string, page: ProfileFeedPageRequest): Promise<ProfileFeedPage<OwnedPost>> {
+  async pageByAuthor(
+    authorId: string,
+    page: ProfileFeedPageRequest,
+    viewer?: Viewer
+  ): Promise<ProfileFeedPage<OwnedPost>> {
     const limit = Math.min(Math.max(Math.trunc(page.limit), 1), MAX_POST_PAGE_SIZE);
     let query = this.supabase
       .from("posts")
       .select(PAGE_COLUMNS)
-      .eq("author_id", authorId)
+      .eq("author_id", authorId);
+    if (viewer && viewer.kind !== "owner") {
+      query = viewer.kind === "follower"
+        ? query.in("visibility", ["public", "followers"])
+        : query.eq("visibility", "public");
+    }
+    query = query
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .limit(limit + 1);
@@ -202,28 +212,14 @@ export class SupabasePostPublicationStore implements PostPublicationStore, Publi
    * their own items.
    */
   private async archiveItem(ownerId: string, itemLocalId: string) {
-    const { data: archive, error: archiveError } = await this.supabase
-      .from("archives")
-      .select("id,current_revision")
-      .eq("owner_id", ownerId)
-      .maybeSingle();
-    if (archiveError) throw archiveError;
-    if (!archive) throw new PostItemNotFoundError("Item not found");
-
-    const { id, current_revision: currentRevision } = archive as { id: string; current_revision: number };
-    const { data: revision, error: revisionError } = await this.supabase
-      .from("archive_revisions")
-      .select("snapshot")
-      .eq("archive_id", id)
-      .eq("revision", currentRevision)
-      .single();
-    if (revisionError) throw revisionError;
-
-    const parsed = parseArchiveSyncSnapshot((revision as { snapshot: unknown }).snapshot);
-    if (!parsed.ok) throw new Error(`Stored archive is corrupt: ${parsed.error}`);
-
-    const item = parsed.value.archive.items.find((candidate) => candidate.id === itemLocalId);
-    if (!item) throw new PostItemNotFoundError("Item not found");
-    return item;
+    const { data, error } = await this.supabase.rpc("get_archive_item", {
+      p_owner_id: ownerId,
+      p_item_local_id: itemLocalId,
+    });
+    if (error) throw error;
+    if (!data) throw new PostItemNotFoundError("Item not found");
+    const parsed = parseArchiveItem(data);
+    if (!parsed.ok) throw new Error(`Stored archive item is corrupt: ${parsed.error}`);
+    return parsed.value;
   }
 }

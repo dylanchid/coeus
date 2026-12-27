@@ -19,7 +19,7 @@ export default defineConfig({
   globalTeardown: "./e2e/support/globalTeardown.ts",
   timeout: 30_000,
   retries: process.env.CI ? 2 : 0,
-  reporter: process.env.CI ? "github" : "list",
+  reporter: [[process.env.CI ? "github" : "list"], ["./e2e/support/verificationReporter.ts"]],
   use: { baseURL: `http://localhost:${port}`, trace: "retain-on-failure" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {

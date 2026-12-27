@@ -186,3 +186,25 @@ test("the snapshot and watermark reads start together rather than back to back",
 
   assert.deepEqual(order.slice(0, 2), ["snapshot:start", "deliveries:start"]);
 });
+
+test("Notion tick preloads existing pages once instead of N per-item database/query calls", async () => {
+  const calls = [];
+  const fetcher = async (url, init) => {
+    calls.push({ url: String(url), method: init?.method ?? "GET" });
+    if (String(url).endsWith("/query")) {
+      return new Response(JSON.stringify({ results: [], has_more: false }), { status: 200 });
+    }
+    if (String(url).endsWith("/pages")) {
+      return new Response(JSON.stringify({ id: `page-${calls.length}` }), { status: 200 });
+    }
+    return new Response(JSON.stringify({}), { status: 200 });
+  };
+  const store = fakeStore();
+  const result = await runDestinationWorkerTick(okReader, store, { fetcher });
+
+  assert.equal(result.results[0].delivered, 4);
+  const queries = calls.filter((c) => c.url.endsWith("/query"));
+  const creates = calls.filter((c) => c.url.endsWith("/pages"));
+  assert.equal(queries.length, 1, "one batch preload query instead of 4 per-item queries");
+  assert.equal(creates.length, 4);
+});

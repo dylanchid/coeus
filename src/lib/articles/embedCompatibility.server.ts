@@ -1,8 +1,7 @@
 import { lookup } from "node:dns/promises";
 import { BoundedCache } from "../feeds/feedCache.ts";
 import {
-  fetchValidatedHttps,
-  validatedHttpsUrl,
+  fetchValidatedHttpsWithRedirects,
   type AddressResolver,
 } from "../safeOutboundFetch.server.ts";
 import type { EmbedCompatibility } from "../types.ts";
@@ -34,29 +33,21 @@ export async function inspectEmbedCompatibility(
   initialUrl: string,
   options: { fetcher?: EmbedResponseFetcher; resolve?: AddressResolver } = {},
 ): Promise<EmbedCompatibility> {
-  const resolve = options.resolve ?? lookup;
-  let { url, address, family } = await validatedHttpsUrl(initialUrl, resolve);
   try {
-    for (let redirect = 0; redirect <= MAX_REDIRECTS; redirect += 1) {
-      // GET, not HEAD: many origins omit X-Frame-Options / CSP on HEAD or vary it
-      // per method. maxBytes 0 keeps this to headers only — the body is discarded.
-      const init = {
+    // GET, not HEAD: many origins omit X-Frame-Options / CSP on HEAD or vary it
+    // per method. maxBytes 0 keeps this to headers only — the body is discarded.
+    const { response } = await fetchValidatedHttpsWithRedirects(initialUrl, {
+      maxBytes: 0,
+      maxRedirects: MAX_REDIRECTS,
+      timeoutMs: AUDIT_TIMEOUT_MS,
+      fetcher: options.fetcher as typeof fetch | undefined,
+      resolve: options.resolve ?? lookup,
+      init: {
         method: "GET",
-        redirect: "manual",
-        signal: AbortSignal.timeout(AUDIT_TIMEOUT_MS),
         headers: { "User-Agent": "coeus/1.0 embed compatibility audit" },
-      } as const;
-      const response = options.fetcher
-        ? await options.fetcher(url, init)
-        : await fetchValidatedHttps(url, address, family, init, 0);
-      if (response.status >= 300 && response.status < 400) {
-        const location = response.headers.get("location");
-        if (!location || redirect === MAX_REDIRECTS) return "unknown";
-        ({ url, address, family } = await validatedHttpsUrl(new URL(location, url).toString(), resolve));
-        continue;
-      }
-      return response.ok ? compatibilityFromHeaders(response.headers) : "unknown";
-    }
+      },
+    });
+    return response.ok ? compatibilityFromHeaders(response.headers) : "unknown";
   } catch {
     // Network failures and defensive URL rejections must never turn into an
     // implicit permission to embed.

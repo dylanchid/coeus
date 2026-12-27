@@ -35,6 +35,8 @@ export interface ProfileFeedPageRequest {
 export const PROFILE_FEED_PAGE_SIZE = 24;
 
 const SEP = "|";
+const SAFE_CURSOR_TS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+const SAFE_CURSOR_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 /** Encode a cursor for the URL. `null` in ⇒ `null` out (there is no next page). */
 export function encodeProfileFeedCursor(cursor: ProfileFeedCursor | null): string | null {
@@ -64,7 +66,7 @@ export function decodeProfileFeedCursor(raw: string | string[] | undefined | nul
 
   const ts = decoded.slice(0, sep);
   const id = decoded.slice(sep + 1);
-  if (Number.isNaN(Date.parse(ts))) return null;
+  if (!SAFE_CURSOR_TS.test(ts) || Number.isNaN(Date.parse(ts)) || !SAFE_CURSOR_ID.test(id)) return null;
 
   return { ts, id };
 }
