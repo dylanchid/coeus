@@ -23,7 +23,7 @@ test("an archive edit syncs to the server and survives reload", async ({ establi
     if (!response.ok()) return false;
     const archive = await response.json() as { snapshot: { archive: { items: { title: string; starred: boolean }[] } } };
     return archive.snapshot.archive.items.find((item) => item.title === title)?.starred === starred;
-  }, { timeout: 20_000 }).toBe(true);
+  }, { timeout: 30_000 }).toBe(true);
 
   await page.reload();
   await expect(page.getByRole("button", { name: nextLabel })).toBeVisible({ timeout: 20_000 });

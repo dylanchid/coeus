@@ -1,14 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { ImageResponse } from "next/og";
-import { notFound } from "next/navigation";
 import { SupabaseCollectionPublicationStore } from "@/lib/publications/collectionPublicationStore.server";
 import { SupabaseProfileStore } from "@/lib/profiles/profileStore.server";
 import { createAdminSupabaseClient } from "@/lib/supabase.server";
 import { collectionEyebrowKicker } from "@/lib/publications/publishLadder";
 
-export const alt = "A published collection on Coeus";
-export const size = { width: 1200, height: 630 };
-export const contentType = "image/png";
 export const dynamic = "force-dynamic";
 
 const PAPER = "#f4f1ea";
@@ -17,6 +13,7 @@ const SALMON = "#e8b49a";
 const FONT_NAME = "Coeus Serif";
 const DEFAULT_TITLE = "Coeus";
 const DEFAULT_TAGLINE = "A personal front page for the open web.";
+const SIZE = { width: 1200, height: 630 };
 
 const FONT_PAIRS = [
   [
@@ -92,18 +89,20 @@ function defaultCard(fonts: Awaited<ReturnType<typeof loadWordmarkFonts>>) {
         </div>
       </div>
     ),
-    fonts ? { ...size, fonts } : size,
+    fonts ? { ...SIZE, fonts } : SIZE,
   );
 }
 
-export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+export async function GET(_request: Request, context: { params: Promise<{ slug: string }> }): Promise<Response> {
+  const { slug } = await context.params;
   const publication = await new SupabaseCollectionPublicationStore(createAdminSupabaseClient()).getBySlug(slug);
-  if (!publication) notFound();
+  if (!publication) {
+    return new Response("Not found", { status: 404 });
+  }
   const fonts = await loadWordmarkFonts();
 
   if (publication.visibility === "private" || publication.visibility === "followers") {
-    notFound();
+    return new Response("Not found", { status: 404 });
   }
   if (publication.visibility === "unlisted") {
     return defaultCard(fonts);
@@ -179,6 +178,6 @@ export default async function Image({ params }: { params: Promise<{ slug: string
         </div>
       </div>
     ),
-    fonts ? { ...size, fonts } : size,
+    fonts ? { ...SIZE, fonts } : SIZE,
   );
 }
