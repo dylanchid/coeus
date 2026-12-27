@@ -1,10 +1,11 @@
+import { e2eTestOverridesEnabled } from "@/lib/devAuth.server";
+
 /**
  * Deterministic Notion API responses for the disposable Playwright stack.
- * Armed only when `E2E_TEST_LOGIN=1` (set by Playwright's webServer); production
- * never uses these handlers.
+ * Armed only when {@link e2eTestOverridesEnabled} (local dev / CI e2e).
  */
 export function e2eNotionFetchOrUndefined(): typeof fetch | undefined {
-  if (process.env.E2E_TEST_LOGIN !== "1") return undefined;
+  if (!e2eTestOverridesEnabled()) return undefined;
   return e2eNotionFetch;
 }
 

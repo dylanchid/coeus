@@ -15,5 +15,19 @@ export function devSignInEnabled(): boolean {
   );
 }
 
+/**
+ * Test-only server overrides (e2e Notion mocks, feed rate-limit bypass). Armed
+ * for local `npm run dev` / Playwright and CI only — never on Vercel preview or
+ * production builds even when `E2E_TEST_LOGIN=1` is set in project env.
+ */
+export function e2eTestOverridesEnabled(): boolean {
+  return (
+    process.env.E2E_TEST_LOGIN === "1" &&
+    process.env.VERCEL_ENV !== "production" &&
+    process.env.VERCEL_ENV !== "preview" &&
+    process.env.NODE_ENV !== "production"
+  );
+}
+
 /** Reserved test-account email domain — see e2e/support/testUsers.ts. */
 export const TEST_EMAIL_DOMAIN = "@e2e.coeus.local";
