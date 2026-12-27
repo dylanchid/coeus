@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { memo, useMemo, useState } from "react";
-import { parseCollectionSourceId } from "@/lib/feeds/collectionSource";
+import { isCollectionSourceId, parseCollectionSourceId } from "@/lib/feeds/collectionSource";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { formatEngagement } from "@/lib/conversations/engagement";
@@ -104,7 +104,8 @@ function SourceColumnInner({
     const terms = highlightQuery.trim().split(/\s+/).filter(Boolean);
     return compileHighlightRegex(terms);
   }, [highlightQuery]);
-  const collectionSlug = source.kind === "collection" ? parseCollectionSourceId(source.id) : null;
+  const isCollectionColumn = source.kind === "collection" || isCollectionSourceId(source.id);
+  const collectionSlug = isCollectionColumn ? parseCollectionSourceId(source.id) : null;
 
   const handleRetry = async () => {
     if (!onRetry || retrying) return;
@@ -137,7 +138,7 @@ function SourceColumnInner({
         >
           ⋮⋮
         </button>
-        {source.kind === "collection" ? (
+        {isCollectionColumn ? (
           <p className="source-collection-kicker" aria-hidden="true">[COLLECTION]</p>
         ) : null}
         <h3>

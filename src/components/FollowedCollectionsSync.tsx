@@ -34,9 +34,14 @@ export function FollowedCollectionsProvider({ children }: { children: React.Reac
   useEffect(() => {
     if (!signedIn || !userId) {
       fetchedForUser.current = null;
-      setPublications([]);
-      setLoaded(false);
-      return;
+      let active = true;
+      queueMicrotask(() => {
+        if (active) {
+          setPublications([]);
+          setLoaded(false);
+        }
+      });
+      return () => { active = false; };
     }
     if (fetchedForUser.current === userId) return;
     fetchedForUser.current = userId;
@@ -88,7 +93,7 @@ export function FollowedCollectionsProvider({ children }: { children: React.Reac
 
   const value = useMemo<FollowedCollectionsContextValue>(
     () => ({ publications, loaded, addFollowed, removeFollowed }),
-    [publications, loaded, addFollowed, removeFollowed]
+    [publications, loaded, addFollowed, removeFollowed],
   );
 
   return (

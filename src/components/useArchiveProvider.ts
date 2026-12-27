@@ -57,7 +57,7 @@ export function useArchiveProvider(): ArchiveProviderSlices {
 
   useEffect(() => {
     repository.setSyncEnabled(syncEnabled);
-    setSync(repository.getSyncState());
+    queueMicrotask(() => setSync(repository.getSyncState()));
   }, [syncEnabled]);
 
   useEffect(() => {

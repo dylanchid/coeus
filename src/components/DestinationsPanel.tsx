@@ -108,7 +108,7 @@ export function DestinationsPanel({
     if (!destination || !status) return;
     const label = KIND_LABEL[destination as DestinationKind] ?? destination;
     notify(status === "connected" ? `${label} connected` : (params.get("message") ?? `Connecting ${label} failed`));
-    setExpanded(true);
+    queueMicrotask(() => setExpanded(true));
     const url = new URL(window.location.href);
     url.searchParams.delete("destination");
     url.searchParams.delete("status");
@@ -118,7 +118,7 @@ export function DestinationsPanel({
 
   useEffect(() => {
     if (!expanded || !signedIn || loaded) return;
-    void load();
+    void Promise.resolve().then(() => load());
   }, [expanded, signedIn, loaded, load]);
 
   const connectObsidian = async () => {

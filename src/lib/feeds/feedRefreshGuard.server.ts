@@ -1,5 +1,6 @@
 import "server-only";
 
+import { e2eTestOverridesEnabled } from "../devAuth.server.ts";
 import { FixedWindowBudget, type BudgetDecision } from "../fixedWindowBudget";
 
 const REFRESH_SOURCE_BUDGET = 80;
@@ -17,6 +18,9 @@ function clientKey(request: Request): string {
 }
 
 export function consumeFeedRefreshBudget(request: Request, sourceCount: number): BudgetDecision {
+  if (e2eTestOverridesEnabled()) {
+    return { allowed: true, remaining: REFRESH_SOURCE_BUDGET, retryAfterSeconds: 0 };
+  }
   return refreshBudget.consume(clientKey(request), sourceCount);
 }
 
@@ -27,6 +31,9 @@ export function consumePreviewBudget(request: Request, cost = 1): BudgetDecision
 
 /** Rate-limits unauthenticated /api/feeds fan-out without touching Supabase auth. */
 export function consumeUnauthFeedMissBudget(request: Request, sourceCount: number): BudgetDecision {
+  if (e2eTestOverridesEnabled()) {
+    return { allowed: true, remaining: UNAUTH_MISS_SOURCE_BUDGET, retryAfterSeconds: 0 };
+  }
   const cookie = request.headers.get("cookie") ?? "";
   if (cookie.includes("sb-")) {
     return { allowed: true, remaining: UNAUTH_MISS_SOURCE_BUDGET, retryAfterSeconds: 0 };

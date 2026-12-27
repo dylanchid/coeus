@@ -199,7 +199,7 @@ test("ProfileTabs has no legacy tab navigation links", () => {
 });
 
 test("the profile page loader does not import conversation or post publication stores", () => {
-  const pagePath = fileURLToPath(new URL("../app/(public)/u/[handle]/page.tsx", import.meta.url));
+  const pagePath = fileURLToPath(new URL("../app/(public)/(site)/u/[handle]/page.tsx", import.meta.url));
   const source = readFileSync(pagePath, "utf8");
   assert.equal(source.includes("postPublicationStore"), false);
   assert.equal(source.includes("conversationProfileStore"), false);

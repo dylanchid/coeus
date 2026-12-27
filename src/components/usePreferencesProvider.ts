@@ -59,7 +59,7 @@ export function usePreferencesProvider(): PreferencesProviderSlices {
 
   useEffect(() => {
     prefsStore.setSyncEnabled(syncEnabled);
-    setSync(prefsStore.getSyncState());
+    queueMicrotask(() => setSync(prefsStore.getSyncState()));
   }, [syncEnabled]);
 
   useEffect(() => {
