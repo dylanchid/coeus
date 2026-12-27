@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Article, SourceDef } from "@/lib/types";
 import type { CollectionPublicationSummary } from "@/lib/publications/collectionPublication";
 import { useModalDialog } from "@/hooks/useModalDialog";
-import { useArchive } from "./AppProviders";
+import { useArchiveData } from "./AppProviders";
 import { ExternalLinkHint } from "./ExternalLinkHint";
 import { SourceRatingsPanel } from "./SourceRatingsPanel";
 
@@ -54,7 +54,7 @@ export function SourceDetail({ source, isAdded, rating, onToggle, onRate, onClos
   const dialogRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   useModalDialog({ active: true, containerRef: dialogRef, initialFocusRef: closeRef, onClose });
-  const { archive } = useArchive();
+  const { archive } = useArchiveData();
   const [articles, setArticles] = useState<Load<Article[]>>({ status: "loading" });
   const [collections, setCollections] = useState<Load<CollectionPublicationSummary[]>>({ status: "loading" });
 

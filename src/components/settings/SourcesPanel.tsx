@@ -7,6 +7,7 @@ import {
 import { allSources, orderByIds } from "@/lib/feeds/sources";
 import type { SourceDef, UserPrefs } from "@/lib/types";
 import { useAuth } from "../AuthProvider";
+import { useFollowedCollections } from "../FollowedCollectionsSync";
 import { AddSourceForm } from "../AddSourceForm";
 import { OpmlControls } from "../OpmlControls";
 import type { SettingsChange } from "./SettingsControls";
@@ -26,6 +27,7 @@ export function SourcesPanel({ prefs, onChange }: { prefs: UserPrefs; onChange: 
   const [unfollowBusy, setUnfollowBusy] = useState<string | null>(null);
   const [unfollowError, setUnfollowError] = useState<string | null>(null);
   const { status } = useAuth();
+  const sharedFollowed = useFollowedCollections();
   const signedIn = status === "ready" || status === "needs-profile";
   const hidden = useMemo(() => new Set(prefs.hiddenSources), [prefs.hiddenSources]);
   const orderedSources = useMemo(() => {
@@ -49,7 +51,13 @@ export function SourcesPanel({ prefs, onChange }: { prefs: UserPrefs; onChange: 
   const publicationIds = useRef(new Map<string, string>());
 
   useEffect(() => {
-    if (!signedIn) return;
+    if (sharedFollowed?.loaded) {
+      const next = new Map<string, string>();
+      for (const row of sharedFollowed.publications) next.set(row.slug, row.id);
+      publicationIds.current = next;
+      return;
+    }
+    if (sharedFollowed || !signedIn) return;
     void (async () => {
       try {
         const response = await fetch("/api/collections/followed?summary=1", { credentials: "same-origin", cache: "no-store" });
@@ -62,7 +70,7 @@ export function SourcesPanel({ prefs, onChange }: { prefs: UserPrefs; onChange: 
         // ignore
       }
     })();
-  }, [signedIn]);
+  }, [signedIn, sharedFollowed]);
 
   const toggleHidden = (id: string) => {
     const next = new Set(prefs.hiddenSources);

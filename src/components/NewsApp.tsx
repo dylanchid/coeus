@@ -13,7 +13,7 @@ import { useReaderCategories } from "@/hooks/useReaderCategories";
 import { useReaderResults } from "@/hooks/useReaderResults";
 import { useReaderStoryActions } from "@/hooks/useReaderStoryActions";
 import { useSeenStories } from "@/hooks/useSeenStories";
-import { useArchive, usePreferences } from "./AppProviders";
+import { useArchiveActions, useArchiveData, usePreferencesActions, usePreferencesData } from "./AppProviders";
 import { useChrome } from "./ChromeProvider";
 import { AppShell } from "./AppShell";
 import { ReaderToolbar } from "./ReaderToolbar";
@@ -33,14 +33,16 @@ import { useAuth } from "./AuthProvider";
 const EMPTY_SOURCE_IDS: string[] = [];
 
 export function NewsApp() {
-  const { prefs, updatePrefs } = usePreferences();
+  const { prefs } = usePreferencesData();
+  const { updatePrefs } = usePreferencesActions();
   const { status: authStatus, profile } = useAuth();
   const { setupOpen, hintVisible, refresh: refreshSetupGate } = useFirstRunSetupGate(
     prefs,
     authStatus,
     profile
   );
-  const { archive, updateArchive } = useArchive();
+  const { archive } = useArchiveData();
+  const { updateArchive } = useArchiveActions();
   const { slashOpen, closeSlash, openSettings, setReaderSlash } = useChrome();
   const { topic, persist, changeTopic, onSearchChange } = useNewsPrefs(updatePrefs);
   const showBackToTop = useBackToTop();

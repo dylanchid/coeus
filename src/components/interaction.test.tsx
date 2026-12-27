@@ -1042,7 +1042,7 @@ test("FollowButton follow shows Undo, and Undo calls unfollow", async () => {
   const calls: { url: string; method: string; body: unknown }[] = [];
   stubCollectionsFetch((url, method, body) => {
     calls.push({ url, method, body });
-    if (url.endsWith("/api/collections/followed")) {
+    if (url.includes("/api/collections/followed")) {
       return new Response(JSON.stringify({ publications: [] }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
@@ -1080,7 +1080,7 @@ test("FollowButton unfollow from the done state is one click and shows no Undo",
   stubCollectionsFetch((url, method) => {
     calls.push(`${method} ${url}`);
     if (method === "POST" && url.endsWith("/api/collections/unfollow")) following = false;
-    if (url.endsWith("/api/collections/followed")) {
+    if (url.includes("/api/collections/followed")) {
       return new Response(JSON.stringify({ publications: following ? [{ id: "pub-1" }] : [] }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
@@ -1111,7 +1111,7 @@ test("FollowButton hides Undo when the 8 second timer fires and keeps the confir
 
   try {
     stubCollectionsFetch((url) => {
-      if (url.endsWith("/api/collections/followed")) {
+      if (url.includes("/api/collections/followed")) {
         return new Response(JSON.stringify({ publications: [] }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
@@ -1151,7 +1151,7 @@ test("FollowButton clears the undo timer on unmount", async () => {
 
   try {
     stubCollectionsFetch((url) => {
-      if (url.endsWith("/api/collections/followed")) {
+      if (url.includes("/api/collections/followed")) {
         return new Response(JSON.stringify({ publications: [] }), {
           status: 200,
           headers: { "Content-Type": "application/json" },

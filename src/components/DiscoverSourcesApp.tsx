@@ -8,7 +8,7 @@ import type { SourceDef, UserPrefs } from "@/lib/types";
 import { AddSourceForm } from "./AddSourceForm";
 import { OpmlControls } from "./OpmlControls";
 import { isValidSlug } from "@/lib/publications/collectionPublication";
-import { usePreferences } from "./AppProviders";
+import { usePreferencesActions, usePreferencesData } from "./AppProviders";
 import { AppShell } from "./AppShell";
 import { ExternalLinkHint } from "./ExternalLinkHint";
 import { SourceDetail } from "./SourceDetail";
@@ -143,7 +143,8 @@ function SearchQuerySync({ onInitialQuery }: { onInitialQuery: (q: string) => vo
 }
 
 export function SourcesApp() {
-  const { prefs, updatePrefs: setSharedPrefs } = usePreferences();
+  const { prefs } = usePreferencesData();
+  const { updatePrefs: setSharedPrefs } = usePreferencesActions();
   const view = prefs ?? DEFAULT_PREFS;
   const ready = prefs !== null;
   const [query, setQuery] = useState("");

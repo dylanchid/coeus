@@ -8,7 +8,7 @@ const STATE_KEY = "coeus.archive.sync-state.v1";
 const CORRUPT_QUEUE_KEY = `${QUEUE_KEY}.corrupt`;
 
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
-interface QueueState { clientId: string; archiveId?: string; base?: ArchiveSyncSnapshot; operations: ArchiveSyncOperation[]; conflicts: ArchiveSyncConflict[]; }
+interface QueueState { clientId: string; archiveId?: string; baseRevision?: number; operations: ArchiveSyncOperation[]; conflicts: ArchiveSyncConflict[]; }
 
 export type ArchiveSyncStatus = "local" | "syncing" | "synced" | "offline" | "conflicted" | "error" | "auth_required";
 export interface ArchiveSyncState {
@@ -26,6 +26,7 @@ export interface ArchiveSyncState {
 export interface SyncedArchiveRepositoryOptions {
   scheduler?: (fn: () => void, ms: number) => ReturnType<typeof setTimeout>;
   backoff?: Partial<BackoffConfig>;
+  syncEnabled?: boolean;
 }
 
 /** A classified synchronization failure. Raw network errors are wrapped as `retryable`. */
@@ -115,6 +116,7 @@ export class SyncedArchiveRepository implements ArchiveRepository {
     this.store = persistentStorage;
     this.scheduler = options.scheduler ?? ((fn, ms) => setTimeout(fn, ms));
     this.backoffConfig = options.backoff;
+    this.syncEnabled = options.syncEnabled ?? true;
     this.queue = this.readQueue();
   }
 
@@ -199,7 +201,7 @@ export class SyncedArchiveRepository implements ArchiveRepository {
 
   async replaceFromServer(archiveId: string, base: ArchiveSyncSnapshot): Promise<void> {
     this.queue.archiveId = archiveId;
-    this.queue.base = base;
+    this.queue.baseRevision = base.revision;
     this.queue.operations = [];
     this.persistQueue();
     await this.local.save(base.archive);
@@ -212,8 +214,22 @@ export class SyncedArchiveRepository implements ArchiveRepository {
     const raw = this.store?.getItem(QUEUE_KEY) ?? null;
     if (raw && raw !== "null") {
       try {
-        const saved = JSON.parse(raw) as Partial<QueueState>;
-        if (saved?.clientId && Array.isArray(saved.operations) && Array.isArray(saved.conflicts)) return saved as QueueState;
+        const saved = JSON.parse(raw) as Partial<QueueState> & { base?: { revision?: number } };
+        if (saved?.clientId && Array.isArray(saved.operations) && Array.isArray(saved.conflicts)) {
+          const baseRevision =
+            typeof saved.baseRevision === "number"
+              ? saved.baseRevision
+              : typeof saved.base?.revision === "number"
+                ? saved.base.revision
+                : undefined;
+          return {
+            clientId: saved.clientId,
+            ...(saved.archiveId ? { archiveId: saved.archiveId } : {}),
+            ...(baseRevision !== undefined ? { baseRevision } : {}),
+            operations: saved.operations,
+            conflicts: saved.conflicts,
+          };
+        }
       } catch { /* fall through to preservation */ }
       // Non-null but unusable: keep the bytes for recovery/export rather than
       // silently dropping pending operations. Don't clobber an earlier copy.
@@ -280,7 +296,7 @@ export class SyncedArchiveRepository implements ArchiveRepository {
       const remote = await this.readJson(response) as { archiveId: string; snapshot: unknown };
       const parsed = parseArchiveSyncSnapshot(remote.snapshot);
       if (!parsed.ok) throw new SyncError("malformed", `Server sent an unreadable archive snapshot: ${parsed.error}`);
-      this.queue.archiveId = remote.archiveId; this.queue.base = parsed.value;
+      this.queue.archiveId = remote.archiveId; this.queue.baseRevision = parsed.value.revision;
       const currentLocal = this.last ?? await this.local.load();
       // First account connection uploads a local archive as operations; it never overwrites a remote snapshot.
       if (!this.queue.operations.length && !empty(currentLocal)) {
@@ -290,8 +306,8 @@ export class SyncedArchiveRepository implements ArchiveRepository {
         this.queue.operations.push(...operationsForChange(parsed.value.archive, currentLocal, false));
       }
       while (this.queue.operations.length) {
-        const base = this.queue.base;
-        const body = { syncVersion: 1, archiveId: this.queue.archiveId, clientId: this.queue.clientId, baseRevision: base.revision, operations: this.queue.operations.slice(0, 500) };
+        const baseRevision = this.queue.baseRevision ?? parsed.value.revision;
+        const body = { syncVersion: 1, archiveId: this.queue.archiveId, clientId: this.queue.clientId, baseRevision, operations: this.queue.operations.slice(0, 500) };
         const synced = await this.request("/api/archive/sync", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         if (!synced.ok) {
           throw new SyncError(classifyStatus(synced.status), `Archive sync failed (${synced.status})`, synced.headers.get("retry-after"));
@@ -309,7 +325,7 @@ export class SyncedArchiveRepository implements ArchiveRepository {
           throw new SyncError("malformed", "Server accepted the sync but processed no operations.");
         }
         this.queue.operations = this.queue.operations.filter((operation) => !processed.has(operation.operationId));
-        this.queue.conflicts.push(...result.conflicts); this.queue.base = next.value;
+        this.queue.conflicts.push(...result.conflicts); this.queue.baseRevision = next.value.revision;
         const rebased = applyOperations(next.value.archive, this.queue.operations);
         await this.local.save(rebased); this.last = rebased; this.persistQueue();
       }

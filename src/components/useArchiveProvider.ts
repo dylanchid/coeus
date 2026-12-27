@@ -10,17 +10,31 @@ import type { ArchiveSyncSnapshot } from "@/lib/archive/archiveSync";
 
 type ArchiveUpdate = (current: ArchiveData) => ArchiveData;
 
-export interface ArchiveContextValue {
+export interface ArchiveDataValue {
   archive: ArchiveData | null;
+}
+
+export interface ArchiveActionsValue {
   updateArchive(update: ArchiveUpdate): Promise<boolean>;
-  sync: ArchiveSyncState;
-  persistence: PersistenceState;
   retryPersistence(): Promise<boolean>;
   retrySync(): void;
   replaceArchiveFromServer(archiveId: string, snapshot: ArchiveSyncSnapshot): Promise<void>;
 }
 
-const repository = new SyncedArchiveRepository();
+export interface ArchiveStatusValue {
+  sync: ArchiveSyncState;
+  persistence: PersistenceState;
+}
+
+export type ArchiveContextValue = ArchiveDataValue & ArchiveActionsValue & ArchiveStatusValue;
+
+export interface ArchiveProviderSlices {
+  data: ArchiveDataValue;
+  actions: ArchiveActionsValue;
+  status: ArchiveStatusValue;
+}
+
+const repository = new SyncedArchiveRepository(undefined, undefined, { syncEnabled: false });
 configureArchiveRepository(repository);
 
 /**
@@ -28,7 +42,7 @@ configureArchiveRepository(repository);
  * `PersistenceQueue` that serializes optimistic updates to storage, sync-state
  * tracking via the `coeus:archive-sync` event, and the server-replace path.
  */
-export function useArchiveProvider(): ArchiveContextValue {
+export function useArchiveProvider(): ArchiveProviderSlices {
   const { status: authStatus } = useAuth();
   const syncEnabled = authStatus === "ready" || authStatus === "needs-profile";
   const [archive, setArchive] = useState<ArchiveData | null>(null);
@@ -94,8 +108,12 @@ export function useArchiveProvider(): ArchiveContextValue {
     setSync(repository.getSyncState());
   }, []);
 
-  return useMemo(
-    () => ({ archive, updateArchive, sync, persistence, retryPersistence, retrySync, replaceArchiveFromServer }),
-    [archive, updateArchive, sync, persistence, retryPersistence, retrySync, replaceArchiveFromServer],
+  const data = useMemo<ArchiveDataValue>(() => ({ archive }), [archive]);
+  const actions = useMemo<ArchiveActionsValue>(
+    () => ({ updateArchive, retryPersistence, retrySync, replaceArchiveFromServer }),
+    [updateArchive, retryPersistence, retrySync, replaceArchiveFromServer],
   );
+  const status = useMemo<ArchiveStatusValue>(() => ({ sync, persistence }), [sync, persistence]);
+
+  return useMemo(() => ({ data, actions, status }), [data, actions, status]);
 }

@@ -10,6 +10,18 @@ interface KeyValueStorage {
   setItem(key: string, value: string): void;
 }
 
+const CORRUPT_LOCAL_ARCHIVE_STORAGE_KEY = `${LOCAL_ARCHIVE_STORAGE_KEY}.corrupt`;
+
+function preserveCorruptArchive(storage: KeyValueStorage, raw: string): void {
+  try {
+    if (!storage.getItem(CORRUPT_LOCAL_ARCHIVE_STORAGE_KEY)) {
+      storage.setItem(CORRUPT_LOCAL_ARCHIVE_STORAGE_KEY, raw);
+    }
+  } catch {
+    /* storage full or unavailable */
+  }
+}
+
 export class LocalStorageArchiveRepository implements ArchiveRepository {
   private readonly storage?: KeyValueStorage;
 
@@ -33,13 +45,17 @@ export class LocalStorageArchiveRepository implements ArchiveRepository {
     }
     try {
       const result = migrateArchiveData(JSON.parse(raw));
-      if (!result.valid) return result.data;
+      if (!result.valid) {
+        preserveCorruptArchive(storage, raw);
+        return result.data;
+      }
       const data = stripUntouchedDemoContent(result.data);
       if (result.migrated || fromLegacyKey || data !== result.data) {
         storage.setItem(LOCAL_ARCHIVE_STORAGE_KEY, JSON.stringify(data));
       }
       return data;
     } catch {
+      preserveCorruptArchive(storage, raw);
       return createEmptyArchive();
     }
   }

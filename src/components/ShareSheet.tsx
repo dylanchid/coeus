@@ -15,7 +15,7 @@ import {
   type ShareDestination,
 } from "@/lib/destinations/shareDestination";
 import { useModalDialog } from "@/hooks/useModalDialog";
-import { useArchive } from "./AppProviders";
+import { useArchiveActions, useArchiveData } from "./AppProviders";
 
 type Props = {
   article: Article;
@@ -41,7 +41,8 @@ function ensureItem(data: ArchiveData, article: Article, sourceName: string, top
 }
 
 export function ShareSheet({ article, sourceName, topic, onClose, onDone }: Props) {
-  const { archive: data, updateArchive } = useArchive();
+  const { archive: data } = useArchiveData();
+  const { updateArchive } = useArchiveActions();
   const [destination, setDestination] = useState<ShareDestination>("personal");
   const [excerpt, setExcerpt] = useState(article.summary || article.title);
   const [commentary, setCommentary] = useState("");
