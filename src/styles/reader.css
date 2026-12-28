@@ -803,6 +803,18 @@ kbd {
   column-gap: calc(var(--gap) + 0.25rem);
 }
 
+@media (max-width: 1000px) {
+  .coeus-grid {
+    grid-template-columns: repeat(min(2, var(--cols)), minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .coeus-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .source-col {
   background: transparent;
   border: none;
