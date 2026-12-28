@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { allSources, orderByIds } from "@/lib/feeds/sources";
 import { mergeWithDefaults } from "@/lib/prefs";
+import { writeSetupRecord } from "@/lib/setup/firstRun";
 import type { UserPrefs } from "@/lib/types";
 import { ChoiceRow, type SettingsChange } from "./SettingsControls";
 import { RankingControls } from "./RankingControls";
@@ -62,6 +63,16 @@ export function AdvancedPanel({ prefs, onChange }: { prefs: UserPrefs; onChange:
             event.target.value = "";
           }} />
         </label>
+        {" · "}
+        <button
+          type="button"
+          onClick={() => {
+            writeSetupRecord({ version: 1, status: "in_progress", step: 1 });
+            window.dispatchEvent(new Event("coeus:setup-refresh"));
+          }}
+        >
+          Replay setup
+        </button>
       </p>
       <p className="settings-note">Preferences stay in this browser. Escape closes this popover.</p>
       {importStatus ? <p className="settings-import-status" role="status">{importStatus}</p> : null}

@@ -57,6 +57,11 @@
   line-height: 1.5;
 }
 
+.story-save:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
 .story-save:hover:not(:disabled) {
   color: var(--link);
   text-decoration: underline;
@@ -1278,8 +1283,8 @@ mark {
 }
 
 .source-collapse {
-  min-width: 28px;
-  min-height: 28px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0 0.35rem;
   border: 1px solid transparent;
   background: transparent;
@@ -1288,6 +1293,13 @@ mark {
   font-size: var(--text-control);
   line-height: 1;
   cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .source-collapse {
+    min-width: 28px;
+    min-height: 28px;
+  }
 }
 
 .source-collapse:hover,

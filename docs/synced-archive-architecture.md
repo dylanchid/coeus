@@ -124,3 +124,21 @@ JSON export must be exposed before cloud sync is described as generally availabl
   unnecessarily heavy.
 - Direct browser writes to revision tables: weakens validation and makes atomic,
   idempotent application harder to enforce.
+
+## 4 MiB sync-cap rejection, collection transitions & importers (TN-COE-010)
+
+### 4 MiB snapshot budget (`ARCHIVE_BUDGET.maxSnapshotBytes`)
+- **Limit:** `4 * 1024 * 1024` bytes (`4 MiB`) on the serialized canonical snapshot, plus entity/string bounds in `src/lib/archive/archiveBudget.ts`.
+- **Server behavior:** `POST /api/archive/sync` rejects oversized bodies (`> MAX_SYNC_BODY_BYTES`) or `ArchiveBudgetError` (`snapshot_bytes`) with HTTP `413` and `{ error, budget: { code, message, limit, actual } }` without mutating Postgres revisions.
+- **Client UX:** Local edits remain preserved in `localStorage` and the pending operation queue; sync status surfaces a non-destructive actionable message (export Markdown/CSV/JSON or prune items) rather than silently dropping edits or retrying in a tight loop.
+- **Test cases:** `src/lib/archive/archiveBudget.test.mjs` (`snapshot_bytes` violation), `src/lib/archive/archiveApi.test.mjs` (`ArchiveBudgetError` → HTTP `413` with `budget` payload).
+
+### Collection unpublish & slug transitions
+- **Unpublish:** Clears public visibility on `/c/[slug]` and `/c/[slug]/rss.xml` (returns `404` for non-owners) while leaving the underlying `Collection` and its `Saved item`s intact in the owner's Archive.
+- **Slug transitions:** Changing a collection's slug or visibility updates `collection_publications` atomically and invalidates the `collection:*` feed cache so stale RSS/public entries are not served.
+- **Test cases:** `src/components/interaction.test.tsx` (publish/unpublish round-trip), `src/lib/publications/collectionPublication*.test.mjs`.
+
+### Obsidian & Notion importers (formats & dedupe)
+- **Obsidian (`parseObsidianMarkdownFiles`):** Parses `.md` files with optional YAML frontmatter (`url` / `source` / tags) and inline Markdown links; skips notes with no valid HTTPS URL; deduplicates imported links against existing Archive items by normalized URL (`addLinksToCollection` reuses existing `Saved item`s and appends collection membership).
+- **Notion (`importNotionDatabase` / `handleNotionImport`):** Requires signed-in session and an active Notion destination (`401`/`400` otherwise); maps database pages via `notionPageToLink` and deduplicates by URL into the target collection.
+- **Test cases:** `src/components/importReadingLife.test.tsx`, `src/lib/archive/archiveDomain.test.mjs`.

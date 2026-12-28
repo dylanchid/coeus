@@ -342,9 +342,8 @@ button.account-signin:focus {
 }
 
 button.account-signin:focus-visible {
-  outline: none;
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .account-trigger {
@@ -563,6 +562,8 @@ button.account-signin:focus-visible {
     flex-wrap: nowrap;
     gap: 0 0.9rem;
     margin-top: -0.35rem;
+    padding-block: 4px;
+    margin-block: -4px;
     overflow-x: auto;
     scrollbar-width: none;
   }
