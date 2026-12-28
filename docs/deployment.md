@@ -84,8 +84,6 @@ promoting a build that depends on a new migration.
 
 ## Monitoring
 
-> **Pre-launch status:** Scheduled cron triggers in `uptime.yml`, `log-alerts.yml`, and `storage-growth.yml` are hibernated to manual `workflow_dispatch` until external pilot onboarding (`bareaga_web-5p8.2`).
-
 **Uptime (active).** `.github/workflows/uptime.yml` polls `/api/health` and `/`
 every ~15 min. A failure fails the workflow run → GitHub emails the repo owner
 and sends a mobile push. Optional: add an `ALERT_WEBHOOK_URL` repo secret

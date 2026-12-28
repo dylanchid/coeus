@@ -11,10 +11,8 @@ name: Uptime
 # load), so treat this as "eventually noticed", not sub-minute paging.
 
 on:
-  # Hibernated pre-launch while there are no external users; re-enable before
-  # onboarding external pilot users (tracked in bareaga_web-5p8.2).
-  # schedule:
-  #   - cron: "*/15 * * * *"
+  schedule:
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions:
