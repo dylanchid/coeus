@@ -6,7 +6,7 @@ August 20, 2026 | targeting Q4 2026
 
 *Working document for talking through the product, its functionality, and building out
 the idea. The formal spec is [`PRD.md`](PRD.md); the profile build plan is
-[`profile-page-plan.md`](profile-page-plan.md). This file is for thinking out
+[`archive/profile-page-plan.md`](archive/profile-page-plan.md). This file is for thinking out
 loud, and it extends the original vault note 
 _related_ : [[Coeus.canvas]]
 

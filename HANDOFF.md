@@ -9,19 +9,19 @@ as such.
 ## Workspace
 
 - Path: `/Users/dylanchidambaram/Coeus` (Turbopack root is pinned here in `next.config.ts`)
-- Stack: Next.js 16.3 App Router, React 19, TypeScript, `rss-parser`, `@dnd-kit`, and `@supabase/ssr`
+- Stack: Next.js 16.5.1 App Router, React 19, TypeScript, `rss-parser`, `@dnd-kit`, `@tanstack/react-virtual`, `defuddle`/`linkedom`, and `@supabase/ssr`
 - Product: standalone RSS reader inspired by brutalist.report; do not scrape it or claim affiliation
 - Work tracking: Beads (`bd ready`, `bd show <id>`, `bd update <id> --claim`); issue ids are `bareaga_web-<id>` (an earlier `coeus_web-` prefix appears in some historical text)
 
-## Current status (2026-09-09)
+## Current status (2026-12-27)
 
-- **Reading, sources, ranking, archive, export** — fully real and local-first, no account required.
-- **Accounts + synced archive** — shipped (`bareaga_web-6j1`, closed 2026-09-04). Passwordless Supabase Auth; `SyncedArchiveRepository` is the wired repository, so a signed-in browser gets authenticated background sync with a durable local operation queue. Anonymous use stays local-only.
-- **Public collections** — shipped (`bareaga_web-5bv`, closed 2026-09-04). `/c` listing and `/c/[slug]` pages with curator notes, attribution, owner-controlled visibility, RSS output, and signed-in follow/unfollow.
-- **Profiles + person graph + posts/replies/reposts/likes** — shipped (`bareaga_web-nfq` phases 1–4, 2026-09-07). Public profile at `/u/[handle]` with `followers`/`following` pages; owner-console affordances inline via an `isOwner` flag.
-- **Observability** — structured `serverLog` boundary on every API route; `/api/health` probe; uptime + log-threshold + storage-growth GitHub Actions workflows (`bareaga_web-yg4`, scheduled crons hibernated to manual `workflow_dispatch` pre-launch until `bareaga_web-5p8.2`).
-- **Open near-term work** — see `bd ready`. UI-orchestration extraction (`bareaga_web-cqi`), `src/lib` domain-folder moves (`bareaga_web-a2n`), Playwright E2E (`bareaga_web-ubj`), notifications (`bareaga_web-80m`).
-- **Living research** — [`docs/codebase-findings.md`](docs/codebase-findings.md) indexes bottleneck and risk findings (F-01…). It is not a task list and not yet a plan; HANDOFF still wins on what ships.
+- **Reading, sources, ranking, archive, export** — fully real and local-first, no account required. Includes hide-seen, column collapse, keyword watches, typography controls (`measure`, `lineHeight`), Obsidian/Notion reading-list importers, Defuddle-backed source previews (cached in private Vercel Blob), and guided first-run setup.
+- **Accounts + synced archive + cloud preferences** — shipped (`bareaga_web-6j1`, plus cloud-synced preferences in PR #56). Passwordless Supabase Auth; `SyncedArchiveRepository` provides authenticated background sync with `queue.base` compaction, 4 MiB snapshot cap, `304` conditional GET, and `after()` destination scheduling. Anonymous use stays local-only.
+- **Public collections** — shipped (`bareaga_web-5bv`). `/c` listing and `/c/[slug]` pages with curator notes, attribution, owner-controlled visibility, RSS output (`collection:*` feed caching), and signed-in follow/unfollow.
+- **Profiles + person graph + posts/replies/reposts/likes + notifications** — shipped (`bareaga_web-nfq` phases 1–4; notifications). Public profile at `/u/[handle]` with `followers`/`following` pages; owner-console affordances inline via `isOwner`.
+- **Performance, DB, and architecture batch (PR #56, #57, #58, `33357bb`)** — shipped. Split `(app)`/`(public)` route groups, modularized `src/styles/`, deduplicated `AuthProvider` and `FollowedCollectionsProvider`, added L2 + `collection:*` feed caching, `O(N*S)` ranking, virtualized `StoryFeed`/`Sources`/`Notifications`, dynamic-imported overlays & `@dnd-kit`, DB batch indexes and table lockdown, and SSRF/setup fixes. `src/lib` domain-folder migration (`bareaga_web-a2n`) is complete.
+- **Observability & CI** — structured `serverLog` / `instrument()` boundary on API routes; `/api/health` probe; `dev`-first trunk workflow (`check:changed` on `dev`, path-classified `quality`/`database`/`e2e` gates on `dev` → `main` PRs, weekly `audit.yml`); pre-launch scheduled crons hibernated to `workflow_dispatch` (`bareaga_web-5p8.2`).
+- **Living research** — [`docs/codebase-findings.md`](docs/codebase-findings.md) indexes bottleneck and risk findings (F-01–F-51). It is not a task list and not yet a plan; HANDOFF still wins on what ships. See [`docs/README.md`](docs/README.md) for the Obsidian vs. repo doc map.
 
 Before changing Next.js code, read the relevant installed guide under `node_modules/next/dist/docs/`; this repository’s framework version may differ from remembered APIs.
 
@@ -95,14 +95,15 @@ Cached columns must remain visible during background refresh, and one failed bat
 
 ## Styling ownership
 
-`src/app/globals.css` is an import manifest. Rules live in:
+`src/app/globals.css` is an import manifest, with `(app)` and `(public)` route-group layouts scoping fonts and styles. Rules live in `src/styles/`:
 
-- `src/styles/base.css`
-- `src/styles/reader.css`
-- `src/styles/archive-social.css`
-- `src/styles/product.css` (About)
-- `src/styles/discover.css` (Sources)
-- `src/styles/responsive.css`
+- `base.css`, `shell.css`, `ui.css`
+- `reader.css`
+- `archive-social.css`
+- `product.css` (About)
+- `discover.css` (Sources)
+- `profile.css`, `public-collection.css`, `account.css`, `setup.css`
+- `responsive.css`
 
 Fonts are self-hosted through `next/font` in `src/app/layout.tsx`. The old Gallery UI has been removed; preference migration still maps legacy `gallery` values to Focus and must remain until that migration is intentionally retired.
 
@@ -129,10 +130,10 @@ npm run build
 
 ## Known boundaries
 
-- Preferences and archives are local-first. The archive additionally syncs across devices for signed-in users; preferences do not sync yet (still roadmap).
+- Preferences and archives are local-first and sync across devices for signed-in users.
 - The server feed cache and refresh limiter are process-local. A horizontally scaled deployment should move both policies to shared infrastructure.
 - Publisher feeds may fail or rate-limit independently; errors remain per-source and non-fatal.
 - RSS stays server-side to avoid browser CORS and keep provider code out of client bundles.
 - `next.config.ts` pins the Turbopack root to this repository.
 
-Last updated: 2026-09-09.
+Last updated: 2026-12-27.

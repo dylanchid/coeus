@@ -15,14 +15,7 @@ interface Accepted {
   reason: string;
 }
 
-const ACCEPTED: Accepted[] = [
-  {
-    advisory: "https://github.com/advisories/GHSA-vfj7-8cjw-p6xm",
-    expires: "2026-11-15",
-    reason:
-      "braces (all versions) via micromatch/fast-glob in @next/eslint-plugin-next; lint-only, no patched release. npm's only fix downgrades eslint-config-next to 14.",
-  },
-];
+const ACCEPTED: Accepted[] = [];
 
 const FAILING = new Set(["high", "critical"]);
 

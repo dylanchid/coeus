@@ -1,23 +1,24 @@
 # Codebase findings
 
 **Status:** Living research. This is not an implementation plan and not a
-task list. Findings are indexed so later sessions can refine them. As of pass 5
-the **security envelope (§8 items 1–7) is done on the working tree** (epic
-`bareaga_web-dmm`, not yet committed as a ship). F-32 is **fixed-on-tree**.
-F-31 and F-32 are **fixed-on-tree**. Performance/correctness still
-waits on EXPLAIN (§7.2), a localStorage measurement (§7.7), and a deploy
-timing (§7.11–12).
+task list. Findings are indexed so later sessions can refine them. As of pass 6
+(2026-12-27, post-PR #56/#57/#58 and `33357bb`), the **security envelope
+(§8 items 1–7, `bareaga_web-dmm`), F-31, F-32, and the P0–P5 performance/DB/UI
+batch have shipped** (4 MiB snapshot cap, `AuthProvider` deduplication,
+virtualized `StoryFeed`/`Sources`/`Notifications`, L2/`collection:*` feed
+caching, Notion batch preload, DB batch indexes, `(app)`/`(public)` route-group
+split). Performance/correctness still waits on EXPLAIN (§7.2), a localStorage
+measurement (§7.7), and a deploy timing (§7.11–12).
 **Started:** 2026-09-09
-**Last updated:** 2026-09-11 (pass 5: sliced S1–S10 + skeptic; F-31–F-51;
-fixed-on-tree / narrowed catalog refresh)
+**Last updated:** 2026-12-27 (pass 6: reconciled against shipped PR #56/#57/#58)
 **Beads:** `bareaga_web-dcr` (this living research). `bareaga_web-7c0` (closed
 library-opportunity audit) spawned `bareaga_web-w3p`, `bareaga_web-kbt`,
 `bareaga_web-m31`. Those three over-specify vendors relative to the problems
-below. Pass 5 launch work: F-31 and F-32 fixed-on-tree (see §6).
+below. Pass 5 launch work: F-31 and F-32 shipped (see §6).
 **Related:** [`HANDOFF.md`](../HANDOFF.md) (what is built),
 [`lib-architecture.md`](./lib-architecture.md),
 [`synced-archive-architecture.md`](./synced-archive-architecture.md),
-[`profile-page-plan.md`](./profile-page-plan.md) (historical; phases 1–4 shipped),
+[`archive/profile-page-plan.md`](./archive/profile-page-plan.md) (archived; phases 1–4 shipped),
 [`deployment.md`](./deployment.md).
 
 When this file and `HANDOFF.md` disagree about *what ships today*, HANDOFF
@@ -56,6 +57,7 @@ plan is accepted.
 | 3 | 2026-09-09 | Auth, RLS, Storage, OAuth, proxy, test/CI | F-23–F-28. Preview SSRF pin hole; public media bucket bypass; `after()` cookies; `safeNext`; e2e login gate. Unit glob misses nested `src/lib/feeds/`. |
 | 4 | 2026-09-09 | Close §7 against code + Vercel/Supabase/GitHub/Notion docs; re-read the six security findings and the SSRF/storage/`after()` code | §7 items 1, 3, 4, 5, 6, 8, 9, 10, 14 answered; 2, 7, 11, 12, 13 still need a live system or a product call. F-19 open redirect **demonstrated**. F-29 (function `EXECUTE` not locked down) and F-30 (`isUnsafeIp` transition-range gap) added. F-02 corrected: default `maxDuration` is 300s, not 120s — the real mismatch is lease TTL 120s < function budget 300s. F-03 corrected: Vercel body cap is a hard **4.5 MB** on request *and* response. Hobby cron cannot run more than once/day (deploy-time reject), so "cron more often" is not a lever without Pro. |
 | 5 | 2026-09-11 | Sliced S1–S10 + independent skeptic (`bareaga_web-dcr.1.1`–`.1.12`) | Catalog F-01–F-30 re-opened on the working tree. **Fixed-on-tree:** F-06, F-07, F-19, F-23, F-24, F-25, F-26, F-27, F-29 (F-20 CSP half). **Narrowed:** F-02, F-04, F-05, F-09, F-12; F-13 SQL CTE gone (`thread_root_key`), `childrenOf` remainder. F-14 visibility sentence inverted. F-01 cap stands; destination/item/followee/count/recovery rows now paged. Launch keeps: F-31 (Notion PATCH title-only), F-32 (collection follow skips `canSee`). Scale keeps: F-33–F-35. Later keeps: F-36–F-51 (S9-1/2/4 folded into §5 / §7.14–15, not minted). Merges into existing ids, not new ones: S1-3/S1-4→F-03; S2-3→F-02; S4-1/S4-2/S5-2→F-01; S4-3→F-28; S5-4→F-22; S6-1→F-13; S6-2/S6-3→F-14; S7-1→F-05; S10-3→F-21. Still no live EXPLAIN, quota run, or deploy timing. |
+| 6 | 2026-12-27 | Reconcile against post-#56/#58 shipped state (`bareaga_web-k8r`) | Security envelope (`bareaga_web-dmm`), F-31, F-32, and P0–P5 performance/DB/UI batch (PR #56, #57, #58, `33357bb`) shipped. `src/lib` domain folders (`bareaga_web-a2n`) and `test:unit` glob (`src/lib/*/*.test.mjs`) shipped. `profile-page-plan.md` archived to `docs/archive/`. |
 
 Pass 2 method: read hot-path modules and migrations; compare query shape to
 `ARCHIVE_BUDGET` and `supabase/config.toml`; compare `src/lib/*.ts` to
@@ -1120,9 +1122,9 @@ without `VERCEL_TOKEN` is F-48.
 | `bareaga_web-m31` | Evaluate Inngest | F-02 remainder (Hobby daily drain / start-on-connect). Cheap levers (lease 300, 100/tick, GitHub 500, batch watermarks, `maxDuration`) are **on tree**. Decision record vs Vercel Workflows/Queues. |
 | `bareaga_web-ubj.*` | E2E journeys | `archive.spec.ts` and destinations connect exist; delivery tick (`ubj.4`) and F-26 fail-closed (F-49) do not. |
 | `bareaga_web-7c0` | Closed library audit | Keep the keep-as-is section; do not treat its ranking as the plan. |
-| `bareaga_web-dmm` | Security envelope | **Closed.** F-19/F-23–F-27/F-29 on the working tree, not committed. Do not reopen as new design. Residuals: F-44 (defacl), F-49 (e2e gate untested), F-50 (proxy cookies). |
-| `bareaga_web-dcr.2` | — | F-31. **Fixed-on-tree.** Notion update rewrites the first paragraph. |
-| `bareaga_web-dcr.3` | — | F-32. **Fixed-on-tree.** Collection follow write/read apply `canSee`. |
+| `bareaga_web-dmm` | Security envelope | **Closed & shipped.** F-19/F-23–F-27/F-29 shipped. Do not reopen as new design. Residuals: F-44 (defacl), F-49 (e2e gate untested), F-50 (proxy cookies). |
+| `bareaga_web-dcr.2` | — | F-31. **Shipped.** Notion update rewrites the first paragraph. |
+| `bareaga_web-dcr.3` | — | F-32. **Shipped.** Collection follow write/read apply `canSee`. |
 
 Do **not** file a markdown TODO for F-01–F-51. When a finding is accepted as
 work, create or retitle a bead that names the *problem*, not the vendor.
@@ -1227,14 +1229,13 @@ F-32 need none of those measurements.
 Order for when we *do* plan. Problems, not packages. This section is **still
 not an accepted plan**.
 
-Security envelope first — **all seven are done on the working tree** (epic
-`bareaga_web-dmm`, closed). They still need a commit/PR; do not reopen them as
-design. Cheapest-first, historical:
+Security envelope first — **all seven have shipped** (epic
+`bareaga_web-dmm`, closed). Do not reopen them as design. Cheapest-first, historical:
 
-> **Progress (2026-09-11):** envelope items 1–7 remain **on the working tree,
-> not committed** — `bareaga_web-dmm.1`–`.6` plus F-06/F-07 (not dmm). Pass 5
-> did not reopen F-19/F-23–F-27/F-29. Residuals are later: F-44 (defacl),
-> F-49 (e2e gate untested), F-50 (proxy cookies), F-20 wildcard `*.supabase.co`.
+> **Progress (2026-12-27):** envelope items 1–7, F-31, F-32, and the P0–P5
+> performance/DB/UI batch (PR #56, #57, #58, `33357bb`) have **shipped**.
+> Residuals are later: F-44 (defacl), F-49 (e2e gate untested), F-50 (proxy
+> cookies), F-20 wildcard `*.supabase.co`.
 
 1. **F-23** — **fixed-on-tree.** `resolveFeedUrl` `fetcher` default `undefined`.
 2. **F-19** — **fixed-on-tree.** `safeInternalPath` at all three call sites.
