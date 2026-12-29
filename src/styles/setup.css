@@ -13,8 +13,8 @@
   max-height: min(90vh, 48rem);
   overflow: auto;
   padding: var(--space-lg);
-  border: 1px solid var(--border);
-  background: var(--panel);
+  border: 1px solid var(--rule-panel);
+  background: var(--surface-raised);
   box-shadow: var(--shadow-lg, 0 1rem 2rem rgba(0, 0, 0, 0.18));
 }
 

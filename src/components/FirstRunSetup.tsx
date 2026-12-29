@@ -30,6 +30,12 @@ export function useFirstRunSetupGate(
 
   const refresh = useCallback(() => setTick((value) => value + 1), []);
 
+  useEffect(() => {
+    const onRefresh = () => refresh();
+    window.addEventListener("coeus:setup-refresh", onRefresh);
+    return () => window.removeEventListener("coeus:setup-refresh", onRefresh);
+  }, [refresh]);
+
   return useMemo(() => {
     if (typeof window === "undefined" || !prefs || authStatus === "loading") {
       return { setupOpen: false, hintVisible: false, refresh };

@@ -210,7 +210,13 @@ function StaticSourcePreview({ article, sourceTopic, onStatus }: { article: Arti
           {reader.byline ? <p className="article-preview-reader-byline">{reader.byline}</p> : null}
           {/* contentHtml is sanitised server-side (sanitize-html allowlist, https-only,
               images already routed through the same-origin proxy) before it reaches here. */}
-          <div className="article-preview-reader-body" dangerouslySetInnerHTML={{ __html: reader.contentHtml }} />
+          <div
+            className="article-preview-reader-body"
+            dangerouslySetInnerHTML={{ __html: reader.contentHtml }}
+            onErrorCapture={(event) => {
+              if (event.target instanceof HTMLImageElement) event.target.hidden = true;
+            }}
+          />
           <ArticleIndexPanel index={mergeIndex(reader.index, sourceTopic)} />
           <p className="article-preview-reader-more">
             {reader.truncated ? "Excerpt shown. " : ""}

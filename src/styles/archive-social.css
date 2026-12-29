@@ -440,7 +440,7 @@
 }
 
 .archive-result-meta label { display: flex; align-items: center; gap: 0.5rem; }
-.archive-result-meta select { padding: 0.2rem 1.5rem 0.2rem 0.2rem; border: 0; background: transparent; color: var(--fg); font: var(--text-label) var(--font); text-transform: uppercase; cursor: pointer; }
+.archive-result-meta select { min-height: 44px; padding: 0.2rem 1.5rem 0.2rem 0.2rem; border: 0; background: transparent; color: var(--fg); font: var(--text-label) var(--font); text-transform: uppercase; cursor: pointer; }
 
 .archive-item {
   position: relative;

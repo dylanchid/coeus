@@ -13,7 +13,8 @@ export default async function globalTeardown(): Promise<void> {
       const body = (await response.json()) as { purged?: number };
       console.log(`[e2e teardown] purged ${body.purged ?? 0} test account(s)`);
     } else {
-      console.warn(`[e2e teardown] purge returned ${response.status}`);
+      const detail = await response.text().catch(() => "");
+      console.warn(`[e2e teardown] purge returned ${response.status}${detail ? `: ${detail}` : ""}`);
     }
   } catch (error) {
     console.warn(`[e2e teardown] purge failed: ${error instanceof Error ? error.message : error}`);

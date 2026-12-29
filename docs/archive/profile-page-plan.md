@@ -1,11 +1,11 @@
 # Profile page at `/@handle` — implementation plan
 
-**Status:** Historical design record. Phases 1–4 shipped (2026-09-07) — see the
+**Status:** Archived (2026-12-27) — historical design record. Phases 1–4 shipped (2026-09-07) — see the
 per-phase "Status: shipped" notes inline. Retained for the design rationale and
 the Beads id map; it is not a description of pending work.
 **Owner:** Dylan Chidambaram
 **Beads:** `bareaga_web-nfq` (epic) — see [Beads tree](#10-beads-tree) for the full id map
-**Related:** [`PRD.md`](./PRD.md), [`synced-archive-architecture.md`](./synced-archive-architecture.md), the mockup artifact *The Coeus Profile*
+**Related:** [`PRD.md`](../PRD.md), [`synced-archive-architecture.md`](../synced-archive-architecture.md), the mockup artifact *The Coeus Profile*
 
 ---
 

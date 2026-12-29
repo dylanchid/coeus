@@ -64,9 +64,9 @@ promoting a build that depends on a new migration.
   `COEUS_PREVIEW_OPTOUT_DOMAINS`, then run
   `npm run purge:preview-reader-cache -- publisher.example` with the same Blob token.
 - CI (`.github/workflows/ci.yml`) runs a fast changed-only gate (`npm run check:changed`) on direct pushes to `dev`, and the full path-classified gate (`quality` lint/typecheck/unit+UI tests, `database` pgTAP when schema changed, `e2e` Playwright when runtime/UI/integration changed) on `dev` → `main` release PRs. Dependency audit runs weekly in `audit.yml`.
-- Configure Vercel's **Git → Ignored Build Step** so non-app commits (docs, `.beads/`, tests, CI) skip Vercel builds:
+- Configure Vercel's **Git → Ignored Build Step** (`commandForIgnoringBuildStep`) so non-app commits (docs, `.beads/`, tests, CI) skip Vercel builds while shallow clones (where `HEAD^` is absent) still build safely:
   ```bash
-  git diff HEAD^ HEAD --quiet -- src/ public/ package.json package-lock.json next.config.ts vercel.json tsconfig.json
+  git rev-parse --verify HEAD^ >/dev/null 2>&1 && git diff --quiet HEAD^ HEAD -- src/ public/ package.json package-lock.json next.config.ts vercel.json tsconfig.json
   ```
 
 ## Deploy flow
@@ -83,8 +83,6 @@ promoting a build that depends on a new migration.
 6. Confirm monitoring (below) is green once re-enabled for external users.
 
 ## Monitoring
-
-> **Pre-launch status:** Scheduled cron triggers in `uptime.yml`, `log-alerts.yml`, and `storage-growth.yml` are hibernated to manual `workflow_dispatch` until external pilot onboarding (`bareaga_web-5p8.2`).
 
 **Uptime (active).** `.github/workflows/uptime.yml` polls `/api/health` and `/`
 every ~15 min. A failure fails the workflow run → GitHub emails the repo owner
@@ -116,10 +114,15 @@ Production deployment (Vercel dashboard → Deployments → previous → "Promot
 Production", or `vercel rollback <deployment-url>`). This is safe whenever no
 migration shipped with the bad deploy.
 
-**Database** — migrations are forward-only; there is no `db push --down`. To undo
-a schema change, write a new compensating migration and apply it, then roll the
-app forward. A deploy that pairs a destructive migration with code should be
-staged so the code tolerates both schemas across the rollback window.
+**Database (migration rollback runbook)** — migrations are forward-only (`supabase/migrations` is append-only; `supabase_migrations.schema_migrations` records applied versions, and there is no `db push --down`):
+
+1. **Expand/contract for breaking changes:** Never pair a destructive schema change (`DROP COLUMN`, `DROP TABLE`, narrowing a constraint/enum) with code that cannot tolerate the old shape. Ship additive migrations first, deploy code that handles both shapes across the rollback window, and drop legacy objects in a later release.
+2. **If a bad migration is already applied:**
+   - **App first (if compatible):** Roll back the Vercel deployment (`vercel rollback <deployment-url>` or promote the previous Production deployment) if the previous build tolerates the new schema.
+   - **Compensating migration:** Do **not** edit or delete the applied migration file. Create a new forward migration (`supabase migration new revert_<name>`) that reverses the schema change (or restores dropped views/grants/policies).
+   - **Verify locally:** Run `supabase db reset && npm run test:db` (`pgTAP`) to confirm schema integrity and RLS policies.
+   - **Apply and smoke-check:** Run `supabase link --project-ref <ref> && supabase db push`, then verify with `SMOKE_BASE_URL=https://<origin> npm run smoke:health`.
+3. **Data-destructive incident (last resort):** Restore from Supabase Dashboard → Database → Backups (daily backup or PITR, depending on plan) before re-applying forward fixes.
 
 **Destination delivery** — the durable per-destination lease
 (`acquire_destination_delivery_lease`) means a rolled-back or crashed worker

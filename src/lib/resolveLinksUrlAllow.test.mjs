@@ -17,4 +17,5 @@ test("isOutboundUrlAllowed rejects plain HTTP to loopback, localhost, and privat
 
 test("isOutboundUrlAllowed still allows public HTTPS URLs", async () => {
   assert.equal(await isOutboundUrlAllowed("https://example.com/article", publicIpv4), true);
+  assert.equal(await isOutboundUrlAllowed("https://[2001:4860:4860::8888]/article"), true);
 });

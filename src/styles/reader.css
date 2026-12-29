@@ -57,6 +57,11 @@
   line-height: 1.5;
 }
 
+.story-save:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
 .story-save:hover:not(:disabled) {
   color: var(--link);
   text-decoration: underline;
@@ -803,6 +808,18 @@ kbd {
   column-gap: calc(var(--gap) + 0.25rem);
 }
 
+@media (max-width: 1000px) {
+  .coeus-grid {
+    grid-template-columns: repeat(min(2, var(--cols)), minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .coeus-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .source-col {
   background: transparent;
   border: none;
@@ -1266,8 +1283,8 @@ mark {
 }
 
 .source-collapse {
-  min-width: 28px;
-  min-height: 28px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0 0.35rem;
   border: 1px solid transparent;
   background: transparent;
@@ -1276,6 +1293,13 @@ mark {
   font-size: var(--text-control);
   line-height: 1;
   cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .source-collapse {
+    min-width: 28px;
+    min-height: 28px;
+  }
 }
 
 .source-collapse:hover,

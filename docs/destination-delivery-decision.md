@@ -1,6 +1,6 @@
 # Destination delivery dispatch decision
 
-**Status:** accepted for a staging proof; Queue acknowledgment and retry pass with matching OIDC environments, and the Coeus app path settles its own messages on staging. The full production gate remains open.
+**Status:** accepted and enabled in Production (`DESTINATION_QUEUE_ENABLED=1`). All staging gates (`bareaga_web-9hz.4`–`.7`) passed; `after()` and daily cron fallbacks remain active. Rollback: set `DESTINATION_QUEUE_ENABLED=0` (or remove it) in Vercel Production and redeploy.
 
 **Date:** 2026-09-11  
 **Owner:** `bareaga_web-m31`
