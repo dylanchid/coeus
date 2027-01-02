@@ -1,12 +1,11 @@
-import "server-only";
-
+// This reader takes an injected client so unit tests can exercise its PostgREST queries.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   combineFollowedFeed,
   type FollowedFeedCandidate,
   type FollowedFeedPage,
 } from "./followedFeed.ts";
-import type { Visibility } from "../visibility.ts";
+import { isListable, VISIBILITIES, type Visibility } from "../visibility.ts";
 import { readAllPages } from "../pagedRead.ts";
 
 export type { FollowedFeedItem, FollowedFeedPage } from "./followedFeed.ts";
@@ -44,24 +43,27 @@ export class SupabaseFollowedFeedReader implements FollowedFeedReader {
     // No follows → no content query at all.
     if (!followeeIds.length) return { items: [], hasMore: false };
 
-    // Cap each table's fetch at what a full page could need; the union's top
-    // rows are guaranteed to sit inside each table's own top rows.
-    const cap = boundedOffset + boundedLimit + 1;
-    const collections = await this.collectionCandidates(followeeIds, cap);
-
-    // The viewer follows every author in the set, so `follower` is the right
-    // viewer kind: it admits public + followers and rejects private + unlisted.
-    return combineFollowedFeed(collections, { kind: "follower", id: viewerId }, boundedLimit, boundedOffset);
+    const viewer = { kind: "follower", id: viewerId } as const;
+    const visibilities = VISIBILITIES.filter((visibility) => isListable(visibility, viewer));
+    // Filter before applying the offset and fetch one extra row for hasMore.
+    const collections = await this.collectionCandidates(
+      followeeIds, visibilities, boundedOffset, boundedOffset + boundedLimit,
+    );
+    return combineFollowedFeed(collections, viewer, boundedLimit, 0);
   }
 
-  private async collectionCandidates(ownerIds: string[], cap: number): Promise<FollowedFeedCandidate[]> {
+  private async collectionCandidates(
+    ownerIds: string[], visibilities: Visibility[], from: number, to: number,
+  ): Promise<FollowedFeedCandidate[]> {
     const { data, error } = await this.supabase
       .from("collection_publications")
       .select("id,slug,name,description,curator_note,attribution,visibility,published_at,collection_publication_items(count)")
       .in("owner_id", ownerIds)
+      .in("visibility", visibilities)
       .is("unpublished_at", null)
       .order("published_at", { ascending: false })
-      .limit(cap);
+      .order("id", { ascending: true })
+      .range(from, to);
     if (error) throw error;
     return ((data ?? []) as Record<string, unknown>[]).map((row) => ({
       visibility: row.visibility as Visibility,
