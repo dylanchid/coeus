@@ -90,6 +90,26 @@ test("handleArchiveExport requires auth, returns an attachment, and maps failure
   assert.equal(failure.status, 503);
 });
 
+test("handleArchiveExport delivers large JSON downloads in multiple chunks", async () => {
+  const store = new MemoryArchiveRecoveryStore();
+  store.contentSnapshots = Array.from({ length: 5_000 }, (_, index) => ({
+    id: `capture-${index}`,
+    canonicalUrl: `https://example.com/${"a".repeat(1_000)}`,
+  }));
+  const response = await handleArchiveExport(dependencies(store));
+  assert.equal(response.headers.get("content-type"), "application/json");
+
+  const [stream, json] = response.body.tee();
+  const reader = stream.getReader();
+  const firstChunk = await reader.read();
+  assert.ok(firstChunk.value.byteLength < 4_500_000);
+  const cancel = reader.cancel();
+  const body = await new Response(json).json();
+  await cancel;
+  assert.ok(Buffer.byteLength(JSON.stringify(body)) > 4_500_000);
+  assert.deepEqual(body.contentSnapshots, store.contentSnapshots);
+});
+
 test("handleArchiveRevisions requires auth and returns the revision list", async () => {
   const store = new MemoryArchiveRecoveryStore();
   const unauthorized = await handleArchiveRevisions(dependencies(store, null));

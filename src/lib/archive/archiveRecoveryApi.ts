@@ -23,7 +23,24 @@ export async function handleArchiveExport(dependencies: ArchiveRecoveryApiDepend
   try {
     const archive = await dependencies.store.export(userId);
     const body: ArchiveExport = { format: "coeus.archive.export.v1", exportedAt: new Date().toISOString(), ...archive };
-    return Response.json(body, { headers: { ...headers(), "Content-Disposition": 'attachment; filename="coeus-archive.json"' } });
+    // Export metadata can put the download over the non-streamed response limit.
+    const json = new TextEncoder().encode(JSON.stringify(body));
+    let offset = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        const chunk = json.subarray(offset, offset + 64 * 1024);
+        controller.enqueue(chunk);
+        offset += chunk.byteLength;
+        if (offset === json.byteLength) controller.close();
+      },
+    });
+    return new Response(stream, {
+      headers: {
+        ...headers(),
+        "Content-Type": "application/json",
+        "Content-Disposition": 'attachment; filename="coeus-archive.json"',
+      },
+    });
   } catch { return error("Archive export is unavailable", 503); }
 }
 
